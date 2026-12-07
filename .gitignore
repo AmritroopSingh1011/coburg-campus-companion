@@ -1,4 +1,3 @@
-
 # Dependencies
 node_modules/
 
@@ -7,7 +6,7 @@ dist/
 build/
 coverage/
 
-# Environment variables and secrets
+# Environment files (keep .env.example)
 .env
 .env.*
 !.env.example
@@ -16,8 +15,7 @@ coverage/
 *.log
 npm-debug.log*
 
-# macOS
+# OS / editor
 .DS_Store
-
-# IDE
+.vscode/
 .idea/
