@@ -50,6 +50,38 @@ A closed day is **not** an error. It returns `200` with `"status": "closed"` (FR
 
 ---
 
+## Upstream source — OPEN ITEM
+
+Everything above and below describes **our own** API. This section describes the Studierendenwerk service our import reads from. The two must not be confused: our API is specified, theirs is observed.
+
+| | |
+| :- | :- |
+| Base | `https://sls.swo.bayern/api` |
+| Location id | `320` Hauptmensa Coburg, `390` Campus Design Coburg |
+| `GET /api/locations` | Confirmed working. Returns the location list |
+| `POST /api/meals` | The menu data. A plain `GET` returns 404 |
+| `POST /api/categorie` | Not examined |
+| `POST /api/pdf-options` | Not examined |
+
+> **OPEN ITEM — blocks M4.** The request body for `POST /api/meals` and the shape of its response are not yet known. They will be captured from the browser's network inspector and recorded here before M0 closes.
+>
+> Nothing about this payload may be guessed. Until it is recorded:
+>
+> 1. The fetcher stays a stub with an explicit `TODO`.
+> 2. No field mapping from the upstream response to `menu_items` is written.
+> 3. No code assumes the response is a list, an object, keyed by date, or anything else.
+>
+> This is the last thing blocking M0.
+
+Two constraints already settled and not open:
+
+- **No HTML scraping.** `sls.swo.bayern` is a client-side application; saved HTML contains no menu. A parser would find nothing.
+- **No disabling of TLS verification**, here or anywhere. The expired certificate belonged to the retired `studentenwerk-oberfranken.de` host. The live host's certificate is valid.
+
+There is no `robots.txt` on `sls.swo.bayern`. The import fetches at most twice a day and sends a User-Agent naming the application and a contact address (FR-35).
+
+---
+
 ## Menus (v1)
 
 ### `GET /api/menus/:date`
@@ -65,32 +97,71 @@ Response `200`:
 
 ```json
 {
-  "date": "2026-12-08",
+  "date": "2026-12-07",
   "status": "open",
-  "location": { "slug": "mensa-campus-design", "name": "Mensa Campus Design" },
-  "importedAt": "2026-12-08T04:30:00+01:00",
+  "location": { "slug": "hauptmensa-coburg", "name": "Hauptmensa Coburg" },
+  "importedAt": "2026-12-07T04:30:00+01:00",
   "isStale": false,
   "items": [
     {
       "id": 4812,
-      "name": "Linseneintopf mit Räuchertofu",
-      "description": "mit Brötchen",
+      "name": "Sale: Rote Linsenbolognese mit Pasta",
+      "description": null,
       "category": "Hauptgericht",
       "position": 1,
-      "hasAllergenData": true,
-      "allergens": [{ "code": "Gl", "nameDe": "Glutenhaltiges Getreide", "nameEn": "Cereals containing gluten" }],
-      "dietaryTags": [{ "code": "vegan", "nameDe": "Vegan", "nameEn": "Vegan" }],
+      "priceUnit": "portion",
+      "allergenInfo": "complete",
+      "allergens": [
+        { "code": "i",  "parentCode": null, "nameDe": "Sellerie und daraus hergestellte Erzeugnisse", "nameEn": null },
+        { "code": "a1", "parentCode": "a",  "nameDe": "Weizengluten", "nameEn": null }
+      ],
+      "additives": [
+        { "code": "1",  "nameDe": "mit Farbstoff",       "nameEn": null },
+        { "code": "14", "nameDe": "mit Säuerungsmittel", "nameEn": null },
+        { "code": "16", "nameDe": "Stabilisator",        "nameEn": null }
+      ],
+      "unknownCodes": [],
+      "dietaryTags": [],
       "prices": [
-        { "tier": "student", "amountCents": 350 },
-        { "tier": "staff", "amountCents": 520 },
-        { "tier": "guest", "amountCents": 640 }
+        { "tier": "student",       "amountCents": 260 },
+        { "tier": "staff",         "amountCents": 330 },
+        { "tier": "guests",        "amountCents": 450 },
+        { "tier": "special_price", "amountCents": 290 }
       ]
     }
   ]
 }
 ```
 
-The values above are illustrative. Real dish names, allergen codes and prices come from the data source.
+That is a real dish from 07.12.2026, shown to make the shape concrete.
+
+Four details carry requirements:
+
+**`allergens` and `additives` are separate arrays.** The source sends one mixed list (`1, 14, 16, i, a1`); the API splits it. Additives are informational and must never appear as filter options (FR-34).
+
+**Every allergen carries `parentCode`.** The dish above is tagged `a1` with no `a`. A client filtering on `a` must match when `code === "a"` **or** `parentCode === "a"` (FR-32). Matching only `code` would present this dish as gluten-free. The API sends `parentCode` precisely so no client has to know the hierarchy.
+
+**`allergenInfo`** replaces the earlier boolean and has three values:
+
+| Value | Meaning | Filter behaviour |
+| :- | :- | :- |
+| `complete` | Allergen codes supplied and all recognised | Normal |
+| `incomplete` | At least one code was not recognised; see `unknownCodes` | Hidden when any allergen is excluded (FR-33) |
+| `missing` | No allergen codes at all | Hidden when any allergen is excluded (FR-15) |
+
+It is derived from two columns in `menu_items`, not stored:
+
+```
+menu_items.has_allergen_data = false            -> "missing"
+cardinality(menu_items.unknown_codes) > 0       -> "incomplete"
+otherwise                                       -> "complete"
+```
+
+`missing` wins over `incomplete` when both hold. Both are hidden by an active allergen filter, so the precedence affects only the label shown to the user, and "no data at all" is the more honest of the two.
+
+**`priceUnit`** is `portion` or `per_100g`. Snack and salad entries are priced per 100 g and must not be rendered as a portion price (FR-31).
+
+`nameEn` is `null` until the English allergen names are filled from Annex II of Regulation (EU) No 1169/2011.
 
 Response `200` when the Mensa is closed (FR-5):
 
@@ -98,8 +169,8 @@ Response `200` when the Mensa is closed (FR-5):
 {
   "date": "2026-12-13",
   "status": "closed",
-  "location": { "slug": "mensa-campus-design", "name": "Mensa Campus Design" },
-  "nextOpenDate": "2026-12-15",
+  "location": { "slug": "hauptmensa-coburg", "name": "Hauptmensa Coburg" },
+  "nextOpenDate": "2026-12-14",
   "items": []
 }
 ```
@@ -138,16 +209,37 @@ Closed days appear with `"status": "closed"` so the client can render a complete
 Active locations for the switcher (FR-6). Response `200`:
 
 ```json
-{ "locations": [{ "slug": "mensa-campus-design", "name": "Mensa Campus Design", "address": "TODO" }] }
+{ "locations": [{ "slug": "hauptmensa-coburg", "name": "Hauptmensa Coburg", "address": "TODO" }] }
 ```
+
+`campus-design-coburg` exists at the source (id `390`) but stays inactive until the import is proven against one location.
 
 ### `GET /api/allergens`
 
-The exclusion list the filter UI renders (FR-11). Response `200`:
+The exclusion list the filter UI renders (FR-11). Letter codes only — additives are not exclusions (FR-34). Response `200`:
 
 ```json
-{ "allergens": [{ "id": 3, "code": "Gl", "nameDe": "Glutenhaltiges Getreide", "nameEn": "Cereals containing gluten" }] }
+{
+  "allergens": [
+    { "id": 1,  "code": "a",  "parentCode": null, "nameDe": "Glutenhaltige Getreide", "nameEn": null },
+    { "id": 15, "code": "a1", "parentCode": "a",  "nameDe": "Weizengluten",           "nameEn": null },
+    { "id": 8,  "code": "h",  "parentCode": null, "nameDe": "Schalenfrüchte",         "nameEn": null },
+    { "id": 21, "code": "h2", "parentCode": "h",  "nameDe": "Haselnüsse",             "nameEn": null }
+  ]
+}
 ```
+
+Twenty-seven rows in all: fourteen top-level codes `a`–`n`, five gluten sub-codes `a1`–`a5`, eight nut sub-codes `h1`–`h8`. The client renders the top-level codes as the exclusion list and uses `parentCode` to resolve children (FR-32).
+
+### `GET /api/additives`
+
+The additive legend, for display beside a dish (FR-34). Response `200`:
+
+```json
+{ "additives": [{ "id": 1, "code": "1", "nameDe": "mit Farbstoff", "nameEn": null }] }
+```
+
+Eighteen rows, codes `1`–`18`. This endpoint must not be used to build filter options.
 
 ### `GET /api/dietary-tags`
 
@@ -385,11 +477,16 @@ One building. `200`, or `404` if the slug is unknown.
 | :- | :- |
 | FR-1, FR-2, FR-5, FR-9 | `GET /api/menus/:date` |
 | FR-3 | `GET /api/menus` |
-| FR-4 | `prices` in menu responses |
+| FR-4 | `prices` in menu responses, four tiers |
 | FR-6 | `GET /api/locations` |
 | FR-7, FR-8 | Import job, `GET /api/import-runs/latest` |
 | FR-10, FR-11, FR-12, FR-14, FR-15 | Client-side, fed by `GET /api/allergens` and `GET /api/dietary-tags` |
 | FR-13 | Client-side device storage; no endpoint |
+| FR-31 | `priceUnit` in menu responses |
+| FR-32 | `parentCode` on every allergen, in menu responses and `GET /api/allergens` |
+| FR-33 | `allergenInfo` and `unknownCodes` in menu responses |
+| FR-34 | `GET /api/additives`, kept out of `GET /api/allergens` |
+| FR-35 | Import job; no endpoint |
 | FR-16, FR-18 | `/api/auth/*` |
 | FR-17 | `PUT /api/me/preferences` |
 | FR-19 | `DELETE /api/me` |

@@ -67,16 +67,59 @@ The API never serves upstream menu data straight through. It stores menus in Pos
 
 ## Data source
 
-The app does not scrape menus on each request. A scheduled import writes menus into the database.
+The app does not fetch menus on each request. A scheduled import writes them into the database.
 
-> TODO: Confirm the Mensa data source and its terms of use before any import code is written — provider, URL, format (JSON, XML, iCal, HTML), update frequency, and whether automated access is permitted. Everything in `DATABASE_DESIGN.md` under `menus` and `menu_items` depends on this.
+Confirmed 07.12.2026.
+
+| | |
+| :- | :- |
+| Menu app (human-facing) | `https://sls.swo.bayern/hauptmensa-coburg` |
+| Route format | `#/<YYYY-MM-DD>/<tier>`, e.g. `#/2026-12-07/student` |
+| API base | `https://sls.swo.bayern/api` |
+| Coverage | Monday to Saturday of the current week, plus a "Nächste Woche" button |
+| TLS | Valid. No warning |
+
+Endpoints seen:
+
+| Method | Path | Purpose |
+| :- | :- | :- |
+| `GET` | `/api/locations` | Location list. Coburg Mensa = `320`, Campus Design = `390` |
+| `POST` | `/api/meals` | The menu data. A plain `GET` returns 404 |
+| `POST` | `/api/categorie` | Not yet examined |
+| `POST` | `/api/pdf-options` | Not yet examined |
+
+### The old source is dead
+
+`studentenwerk-oberfranken.de` now redirects to `swo.bayern`, and the old menu path returns 404. Its TLS certificate expired on 08.01.2026, which is where the certificate warning came from. Nothing points at that domain any more, and **TLS verification is never to be disabled anywhere in this project** — the expired certificate was a symptom of a dead host, not an obstacle to work around.
+
+OpenMensa was checked and ruled out: it carries 83 canteens within 90 km of Coburg, including Bamberg, Bayreuth and Würzburg, but no Coburg entry.
+
+### Consequences for the import
+
+1. The page is a client-side application. Saved HTML contains no menu, so **HTML scraping is not an option** and no parser should be written.
+2. The import calls the JSON API directly.
+3. There is no `robots.txt` on `sls.swo.bayern`. The import therefore fetches at most twice a day and identifies itself with a User-Agent carrying the application name and a contact address (FR-35).
+
+> TODO: The request body for `POST /api/meals` and its response shape are not yet known. They will be captured from the browser's network inspector. Until they are, the fetcher stays a stub — nothing about the payload or the response may be guessed, because the shape of `menu_items` depends on it.
 
 ## Open questions
 
 These block specific requirements and are marked `TODO:` where they appear.
 
-1. Mensa data source, format and permission to use it.
-2. Mensa opening hours and serving times.
-3. Price tiers and current prices for student, staff and guest.
-4. Campus locations and buildings to cover.
-5. How students authenticate: university SSO, `@hs-coburg.de` email verification, or plain email and password.
+Settled on 07.12.2026:
+
+- ~~Mensa data source and format~~ — `https://sls.swo.bayern/api`, JSON, location `320`.
+- ~~Price tiers~~ — four: `student`, `staff`, `guests`, `special_price`.
+- ~~Allergen and additive codes~~ — legend captured verbatim; seeded in `DATABASE_DESIGN.md`.
+
+Still open:
+
+1. The `POST /api/meals` request body and response shape. Blocks the import.
+2. Whether automated access is permitted, and the menu's update frequency. Enquiry sent to the operator.
+3. A dish with additives but no allergen letters: declared allergen-free, or data not supplied? Treated as unknown until answered.
+4. How the API represents the dietary icons, so `vegan` and `vegetarian` can be mapped.
+5. Mensa opening hours and serving times.
+6. Campus locations and buildings to cover.
+7. How students authenticate: university SSO, `@hs-coburg.de` email verification, or plain email and password.
+8. Who reviews reported study groups, and the report threshold.
+9. Impressum content and the named data controller.

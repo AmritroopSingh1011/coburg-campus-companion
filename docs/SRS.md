@@ -18,16 +18,18 @@ Scope and release staging come from `PROJECT_OVERVIEW.md`. Tables and columns co
 | FR-1 | The app must show the current day's menu on the start screen without the user navigating, selecting a date or signing in. | v1 |
 | FR-2 | Each dish must show its name, category, price for the selected tier, dietary tags and allergen codes. | v1 |
 | FR-3 | The user must be able to select any date in the current and next week and see that date's menu. | v1 |
-| FR-4 | The user must be able to switch the price tier between student, staff and guest. The choice persists per device and defaults to student. | v1 |
+| FR-4 | The user must be able to switch the price tier between `student`, `staff`, `guests` and `special_price`. The choice persists per device and defaults to `student`. All four prices are stored per dish and none is derived from another. | v1 |
 | FR-5 | When a date has no menu, the app must say so explicitly and offer the next date that has one. It must not show an empty screen. | v1 |
 | FR-6 | When more than one Mensa location is configured, the user must be able to switch between them; the choice persists per device. | v1 |
 | FR-7 | A scheduled import must fetch upstream menus and write them to the database. It must be idempotent: importing the same day twice must not create duplicate dishes. | v1 |
 | FR-8 | The import must record its outcome (source, start time, status, dishes written). A failed import must not delete or overwrite menus already stored. | v1 |
 | FR-9 | When stored menu data is older than its expected refresh interval, the app must still show it and display how old it is. | v1 |
 
-> TODO: FR-3 assumes a two-week horizon and FR-9 an expected refresh interval. Both depend on the data source — confirm, then fix the exact values here.
+FR-4 is settled as of 07.12.2026: four tiers, keys taken from the source. German display labels are `Student`, `Bedienstete`, `Gäste`, `Sondertarif` — note `Student`, not `Studierende`.
 
-> TODO: FR-4 needs the real tier names and prices. If the source publishes only one price, reduce FR-4 to displaying that price and mark the rest withdrawn.
+> TODO: FR-9 needs the expected refresh interval, which decides when a menu counts as stale. Still open.
+
+> TODO: FR-3 assumes a two-week horizon. The source shows Monday to Saturday of the current week plus a "Nächste Woche" button, so two weeks looks right, but confirm against the API before fixing the range.
 
 ### Dietary filters
 
@@ -41,6 +43,24 @@ Scope and release staging come from `PROJECT_OVERVIEW.md`. Tables and columns co
 | FR-15 | A dish whose allergen data is missing must be shown as unknown, never silently treated as safe, and must be excluded when the user excludes any allergen. | v1 |
 
 FR-15 is a safety requirement. An allergy sufferer must never be shown a dish as safe on absent data.
+
+### Additions from the source review (07.12.2026)
+
+These follow from what the confirmed data source actually publishes. They are appended rather than folded into FR-1 to FR-15 because requirement IDs are permanent.
+
+| ID | Requirement | Release |
+| :- | :- | :- |
+| FR-31 | A dish priced per 100 g must display its price with that unit and must not be presented as a portion price. | v1 |
+| FR-32 | Excluding an allergen code must also exclude every dish carrying one of its sub-codes. Excluding `a` must hide a dish tagged only `a1`; excluding `h` must hide a dish tagged only `h1` to `h8`. | v1 |
+| FR-33 | A code the source sends that is not in the seeded allergen or additive list must be recorded against the dish and the dish marked as having incomplete allergen information. It must not be discarded, and the dish must not be shown as free of any allergen. | v1 |
+| FR-34 | Additives must be displayed as information only. They must never appear as allergen filter options. | v1 |
+| FR-35 | The import must fetch at most twice a day and must send a User-Agent identifying the application and a contact address. | v1 |
+
+FR-32 is the practical form of FR-15. Dishes commonly carry only the sub-code: *Rote Linsenbolognese* is tagged `a1` with no `a`. Exact-match filtering would present it as gluten-free, which is the exact failure FR-15 exists to prevent. This needs a dedicated test, not a general filter test.
+
+FR-33 exists because the published legend carries the footer `Änderungen vorbehalten`. The seeded list is a snapshot and will eventually fall behind.
+
+FR-34 follows from the codes arriving mixed in one list: `1, 14, 16, i, a1` is three additives and two allergens. `1` means `mit Farbstoff`, not an allergen. Offering it as an exclusion would be meaningless at best and misleading at worst.
 
 ### Accounts
 
@@ -167,10 +187,17 @@ As a student between lectures, I want today's menu on open, so I can decide wher
 
 As a student with a nut allergy, I want to exclude nuts, so I never consider an unsafe dish.
 
-1. Given I exclude nuts, when the menu renders, then no dish carrying the nut allergen is listed.
-2. Given a dish has no allergen data, when I exclude any allergen, then that dish is hidden and marked as unknown, not shown as safe.
-3. Given a dish carries an allergen I excluded, when it is displayed anywhere, then the warning is conveyed by text or a labelled icon, not colour alone.
-4. Given I set an exclusion, when I return the next day, then it is still applied.
+1. Given I exclude `h` (Schalenfrüchte), when the menu renders, then no dish carrying `h` is listed.
+2. Given I exclude `h`, when a dish carries only `h2` (Haselnüsse) and no `h`, then that dish is hidden (FR-32).
+3. Given I exclude `a` (Glutenhaltige Getreide), when a dish carries only `a1` (Weizengluten), then that dish is hidden. *Rote Linsenbolognese* is the real fixture for this case.
+4. Given I exclude `a1` alone, when a dish carries only `a2`, then that dish is still listed — exclusion runs downward from parent to child, never sideways between siblings.
+5. Given a dish has no allergen data, when I exclude any allergen, then that dish is hidden and marked as unknown, not shown as safe.
+6. Given a dish carries a code absent from the seeded list, when I exclude any allergen, then that dish is hidden and marked as having incomplete information (FR-33).
+7. Given a dish carries an allergen I excluded, when it is displayed anywhere, then the warning is conveyed by text or a labelled icon, not colour alone.
+8. Given I set an exclusion, when I return the next day, then it is still applied.
+9. Given the filter list is shown, when I look for additive codes such as `1` or `14`, then they are not offered as exclusions (FR-34).
+
+Criteria 2 and 3 are the ones that catch the real defect. A test suite that only covers criterion 1 passes against an implementation that would show an allergy sufferer a gluten dish.
 
 ### US-3 — Eat vegan (FR-10, FR-12, FR-14, NFR-3)
 
@@ -203,6 +230,36 @@ As a user leaving the university, I want my data gone, so nothing of mine remain
 1. Given I am logged in, when I request deletion and confirm, then my profile and group memberships are removed within 30 days.
 2. Given I am logged in, when I request an export, then I receive my stored personal data in a machine-readable format.
 3. Given my account is deleted, when I try to log in, then the credentials no longer work.
+
+## Test fixtures
+
+Observed at the Hauptmensa Coburg on 07.12.2026, category `Hauptgericht`. These are **test data only**. They are never seeded: every `menu_items` row comes from an import.
+
+Codes are listed exactly as the source sends them. Prices are in cents, in tier order `student` / `staff` / `guests` / `special_price`.
+
+| Dish name (raw) | Codes | Prices (cents) |
+| :- | :- | :- |
+| `Sale: Rote Linsenbolognese mit Pasta` | `1, 14, 16, i, a1` | 260 / 330 / 450 / 290 |
+| `Sale: Vegane Spaghetti Carbonara` | `1, 16, 18, f, i, a1` | 235 / 305 / 425 / 265 |
+| `Sale: Nudeltaschen mit Kürbissauce und Parmesan` | `1, 2, 14, 16, 17, c, g, l, a1` | 295 / 365 / 485 / 325 |
+| `Sale: Curry-Hähnchenkeule an Paprikareis, Spinatdip` | `1, 16, g` | 345 / 415 / 535 / 375 |
+| `Röstis mit Pilzrahmsoße und Preiselbeeren` | `1, 14, 16, c, g, a1` | 290 / 360 / 480 / 320 |
+| `Chili con Carne mit Kräuterreis` | `1, 2, 14` | 420 / 490 / 610 / 450 |
+
+What each fixture is for:
+
+| Fixture | Exercises |
+| :- | :- |
+| Rote Linsenbolognese | FR-32: tagged `a1` with no `a`; must be hidden when gluten is excluded |
+| Vegane Spaghetti Carbonara | A vegan dish that still carries allergens (`f` soy, `i` celery) — vegan is not allergen-free |
+| Nudeltaschen | Longest mixed list: five additives and four allergens in one string |
+| Curry-Hähnchenkeule | Shortest allergen list; one letter among additives |
+| Röstis | No `Sale: ` prefix — proves the prefix is per-dish, not universal |
+| Chili con Carne | Additives only, no allergen letters at all. See the open question below |
+
+> TODO: Chili con Carne carries `1, 2, 14` — three additives and no allergen letter. It is not yet known whether this means "declared free of all fourteen allergens" or "allergen data not supplied for this dish". The two readings are opposite in a safety sense. Until the API response settles it, the import must treat a dish with no allergen letters as `has_allergen_data = false` (unknown), which is the safe reading under FR-15. Confirm with the operator and revisit.
+
+The uniform tier offsets visible above (+0.70 / +1.90 / +0.30 €) are an observation about one day. No code may rely on them (FR-4).
 
 ## Traceability
 

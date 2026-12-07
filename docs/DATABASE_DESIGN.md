@@ -2,6 +2,8 @@
 
 PostgreSQL. Conventions come from `.claude/rules/database.md`. Requirement IDs refer to `SRS.md`.
 
+Source confirmed 07.12.2026. The menu comes from the Studierendenwerk Oberfranken menu service at `https://sls.swo.bayern`, not from the old `studentenwerk-oberfranken.de` domain, which now redirects to `swo.bayern` and returns 404 for the old menu path. See `PROJECT_OVERVIEW.md` for the source details.
+
 Rules applied throughout:
 
 - Tables are snake_case and plural. Columns are snake_case.
@@ -19,7 +21,9 @@ erDiagram
     MENUS            ||--o{ MENU_ITEMS : "contains"
     MENU_ITEMS       ||--o{ MENU_ITEM_PRICES : "costs"
     MENU_ITEMS       }o--o{ ALLERGENS : "via menu_item_allergens"
+    MENU_ITEMS       }o--o{ ADDITIVES : "via menu_item_additives"
     MENU_ITEMS       }o--o{ DIETARY_TAGS : "via menu_item_dietary_tags"
+    ALLERGENS        ||--o{ ALLERGENS : "parent_code"
     IMPORT_RUNS      }o--|| MENSA_LOCATIONS : "imports for"
 
     USERS            ||--o{ USER_EXCLUDED_ALLERGENS : "excludes"
@@ -46,12 +50,21 @@ One row per canteen or cafeteria (FR-6).
 | `slug` | `text` | NOT NULL, UNIQUE | Stable identifier used in URLs |
 | `name` | `text` | NOT NULL | |
 | `address` | `text` | NOT NULL | |
-| `external_id` | `text` | NULL allowed, UNIQUE | Identifier at the upstream source; NULL until known |
+| `external_id` | `text` | NULL allowed, UNIQUE | Numeric location id at the source (`320`, `390`); NULL only for a location the source does not carry |
 | `is_active` | `boolean` | NOT NULL, default `true` | Hides a closed location without deleting history |
 | `created_at` | `timestamptz` | NOT NULL, default `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL, default `now()` | |
 
-> TODO: Fill in the real locations once the data source is confirmed. Seed data, not a migration.
+Seed values, confirmed 07.12.2026 from `GET https://sls.swo.bayern/api/locations`:
+
+| `slug` | `external_id` | `name` |
+| :- | :- | :- |
+| `hauptmensa-coburg` | `320` | Hauptmensa Coburg |
+| `campus-design-coburg` | `390` | Campus Design Coburg |
+
+> TODO: Confirm the display names and postal addresses. The ids and slugs are confirmed; the names above are working labels.
+
+v1 ships with `hauptmensa-coburg` only. `campus-design-coburg` is seeded but inactive until the import is proven against one location (FR-6).
 
 ### `menus`
 
@@ -83,9 +96,11 @@ One dish on one menu (FR-2).
 | `menu_id` | `bigint` | NOT NULL, FK → `menus(id)` ON DELETE CASCADE | |
 | `name` | `text` | NOT NULL | |
 | `description` | `text` | NULL allowed | Not every dish has one |
-| `category` | `text` | NOT NULL | |
+| `category` | `text` | NOT NULL | Observed: `Hauptgericht`, `Beilage`, `Dessert`, `Snack, Salat €/100g` |
+| `price_unit` | `text` | NOT NULL, default `portion`, CHECK in (`portion`, `per_100g`) | The Snack/Salat line is priced per 100 g, not per portion |
 | `position` | `integer` | NOT NULL, default 0 | Preserves the source's display order |
 | `has_allergen_data` | `boolean` | NOT NULL, default `false` | False means unknown, never safe (FR-15) |
+| `unknown_codes` | `text[]` | NOT NULL, default `'{}'` | Codes the source sent that are not in `allergens` or `additives` |
 | `source_hash` | `text` | NOT NULL | Hash of the source fields; lets the import skip unchanged dishes |
 | `created_at` | `timestamptz` | NOT NULL, default `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL, default `now()` | |
@@ -98,39 +113,163 @@ Constraints and indexes:
 
 `has_allergen_data` is the safety switch behind FR-15. A dish with no allergen rows and `has_allergen_data = false` is unknown. The API must never present it as free of an allergen.
 
-> TODO: Confirm the category values the source uses before adding a CHECK constraint on `category`.
+`unknown_codes` is the second half of that switch. The source sends codes as a comma-separated string such as `1, 14, 16, i, a1`. The import splits on commas, trims, and keeps each code exactly as sent — codes are case-sensitive. A code that matches no seeded row is **not** discarded: it goes in `unknown_codes`, and the dish counts as having incomplete allergen information (FR-33). Dropping an unrecognised code would present a dish as safe on data nobody has checked.
+
+`price_unit` sits on `menu_items`, not on `menu_item_prices`, because the unit is a property of the dish: all four tier prices for a Snack/Salat entry are per 100 g. Putting it on the price row would allow four rows to disagree about what they measure.
+
+> TODO: The four categories above are the ones observed on 07.12.2026. Confirm the full set from the API response before adding a CHECK constraint on `category`.
+
+> TODO: Many dish names arrive prefixed `Sale: `. It is not yet known whether this marks a discount or a serving counter. Store the raw name unchanged until the JSON shows which; do not strip the prefix.
+
+Deferred, not modelled yet: the source also carries a CO2 value per portion and nutrition data. Add columns when a requirement needs them, not before.
 
 ### `menu_item_prices`
 
-One row per dish per price tier (FR-4). A separate table because the number of tiers is not yet confirmed.
+One row per dish per price tier (FR-4). Four tiers, confirmed 07.12.2026.
 
 | Column | Type | Constraints | Note |
 | :- | :- | :- | :- |
 | `id` | `bigint` | PK, generated always as identity | |
 | `menu_item_id` | `bigint` | NOT NULL, FK → `menu_items(id)` ON DELETE CASCADE | |
-| `tier` | `text` | NOT NULL, CHECK in (`student`, `staff`, `guest`) | |
+| `tier` | `text` | NOT NULL, CHECK in (`student`, `staff`, `guests`, `special_price`) | The source's own keys, stored verbatim |
 | `amount_cents` | `integer` | NOT NULL, CHECK `amount_cents >= 0` | Integer cents, never float |
 | `created_at` | `timestamptz` | NOT NULL, default `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL, default `now()` | |
 
 - `UNIQUE (menu_item_id, tier)`.
 
-> TODO: Confirm the real tier names. If the source publishes a single price, drop the CHECK to one value and narrow FR-4.
+The tier keys come from the source's `priceSelector`. German display labels are the client's business and are not stored:
+
+| `tier` | Display label |
+| :- | :- |
+| `student` | Student |
+| `staff` | Bedienstete |
+| `guests` | Gäste |
+| `special_price` | Sondertarif |
+
+The label is `Student`, not `Studierende`. `guests` is plural while the others are singular; that is the source's spelling and is kept rather than normalised, so the key always matches what the API sends.
+
+All four prices are stored per dish, straight from the source. They must **not** be derived from the student price. On 07.12.2026 the observed offsets happened to be uniform (+0.70 / +1.90 / +0.30 €), but that is an observation about one day, not a rule, and a pricing change would silently corrupt three tiers out of four.
+
+The sample dishes recorded in `SRS.md` are fixtures for tests, not seed data. Nothing in `menu_items` or `menu_item_prices` is ever seeded; every row comes from an import.
 
 ### `allergens`
 
-Reference list, seeded, not imported per day.
+Reference list, seeded, not imported per day. Letter codes only.
+
+**Allergens and additives are different things and live in separate tables.** The source sends both in one comma-separated list — `1, 14, 16, i, a1` is three additives and two allergens. Numbers are additives (`mit Farbstoff`, `coffeinhaltig`). Letters are allergens. Merging them would seed "contains colouring" as an allergen and let an allergy filter act on it.
 
 | Column | Type | Constraints | Note |
 | :- | :- | :- | :- |
 | `id` | `bigint` | PK, generated always as identity | |
-| `code` | `text` | NOT NULL, UNIQUE | The source's code |
-| `name_de` | `text` | NOT NULL | |
-| `name_en` | `text` | NOT NULL | Needed for NFR-24 |
+| `code` | `text` | NOT NULL, UNIQUE | The source's code, case-sensitive, verbatim |
+| `parent_code` | `text` | NULL allowed, FK → `allergens(code)` | `a` for `a1`–`a5`, `h` for `h1`–`h8`; NULL for a top-level code |
+| `name_de` | `text` | NOT NULL | Verbatim from the legend |
+| `name_en` | `text` | NULL allowed | NULL until translated; see TODO below |
 | `created_at` | `timestamptz` | NOT NULL, default `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL, default `now()` | |
 
-> TODO: Seed from the source's official allergen list. Do not write these codes from memory — a wrong allergen code is a safety defect.
+- `UNIQUE (code)`.
+- `INDEX (parent_code)` — every allergen filter resolves children through it.
+- `CHECK (parent_code IS NULL OR parent_code <> code)` — a code cannot be its own parent.
+
+#### Seed: allergens (letter codes)
+
+Copied from the site's *Legende → Allergene/Zusatzstoffe* popup on 07.12.2026. Seed character for character; do not correct spelling or expand abbreviations.
+
+| `code` | `parent_code` | `name_de` |
+| :- | :- | :- |
+| `a` | — | Glutenhaltige Getreide |
+| `b` | — | Krebstiere und daraus hergestellte Erzeugnisse |
+| `c` | — | Eier und daraus hergestellte Erzeugnisse |
+| `d` | — | Fisch und daraus hergestellte Erzeugnisse |
+| `e` | — | Erdnüsse und daraus hergestellte Erzeugnisse |
+| `f` | — | Sojabohnen und daraus hergestellte Erzeugnisse |
+| `g` | — | Milch und daraus hergestellte Erzeugnisse |
+| `h` | — | Schalenfrüchte |
+| `i` | — | Sellerie und daraus hergestellte Erzeugnisse |
+| `j` | — | Senf und daraus hergestellte Erzeugnisse |
+| `k` | — | Sesamsamen und daraus hergestellte Erzeugnisse |
+| `l` | — | Schwefeldioxid und Sulphite |
+| `m` | — | Lupinen und daraus hergestellte Erzeugnisse |
+| `n` | — | Weichtiere und daraus hergestellte Erzeugnisse |
+| `a1` | `a` | Weizengluten |
+| `a2` | `a` | Roggengluten |
+| `a3` | `a` | Gerstengluten |
+| `a4` | `a` | Hafergluten |
+| `a5` | `a` | Dinkelgluten |
+| `h1` | `h` | Mandeln |
+| `h2` | `h` | Haselnüsse |
+| `h3` | `h` | Walnüsse |
+| `h4` | `h` | Cashewnüsse |
+| `h5` | `h` | Pecannüsse |
+| `h6` | `h` | Paranüsse |
+| `h7` | `h` | Pistazien |
+| `h8` | `h` | Macadamianüsse |
+
+The legend carries the footer `Änderungen vorbehalten`. The seed is therefore a snapshot, not a contract — which is why an unrecognised code must be recorded rather than dropped (FR-33).
+
+> TODO: `name_en` is deliberately empty. The legend is German only. Fill the fourteen top-level names from the official English wording in Annex II of Regulation (EU) No 1169/2011 rather than translating by hand, and translate the sub-codes from there too.
+
+#### Parent and child codes
+
+A dish usually carries only the sub-code. *Rote Linsenbolognese* is tagged `a1` with no `a`. A filter that matched only exact codes would show it as gluten-free.
+
+Resolution rule, applied wherever allergens are filtered:
+
+> Excluding code `X` excludes every dish carrying `X` **or** any code whose `parent_code` is `X`.
+
+So excluding `a` catches `a`, `a1`, `a2`, `a3`, `a4`, `a5`; excluding `h` catches `h` and `h1`–`h8`. Excluding `a1` alone catches only `a1`. The hierarchy is one level deep and must stay that way: a child whose parent is itself a child is rejected by the import.
+
+### `additives`
+
+Numeric codes. Informational only — never a safety filter.
+
+| Column | Type | Constraints | Note |
+| :- | :- | :- | :- |
+| `id` | `bigint` | PK, generated always as identity | |
+| `code` | `text` | NOT NULL, UNIQUE | `text`, not `integer`: it is a label, never arithmetic |
+| `name_de` | `text` | NOT NULL | Verbatim from the legend |
+| `name_en` | `text` | NULL allowed | NULL until translated |
+| `created_at` | `timestamptz` | NOT NULL, default `now()` | |
+| `updated_at` | `timestamptz` | NOT NULL, default `now()` | |
+
+#### Seed: additives (numeric codes)
+
+| `code` | `name_de` |
+| :- | :- |
+| `1` | mit Farbstoff |
+| `2` | mit Konservierungsstoff |
+| `3` | mit Antioxidationsmittel |
+| `4` | mit Geschmacksverstärker |
+| `5` | geschwefelt |
+| `6` | geschwärzt |
+| `7` | gewachst |
+| `8` | mit Phosphat |
+| `9` | mit Süßungsmittel |
+| `10` | enthält eine Phenylalaninquelle |
+| `11` | kann bei übermässigem Verzehr abführend wirken |
+| `12` | coffeinhaltig |
+| `13` | chininhaltig |
+| `14` | mit Säuerungsmittel |
+| `15` | mit Verdickungsmittel |
+| `16` | Stabilisator |
+| `17` | mit Alkohol |
+| `18` | Säureregulator |
+
+Code `11` reads `übermässigem` in the source, with `ss`. Seed it that way. The seed must match what the operator published, not corrected German.
+
+### `menu_item_additives`
+
+| Column | Type | Constraints |
+| :- | :- | :- |
+| `menu_item_id` | `bigint` | NOT NULL, FK → `menu_items(id)` ON DELETE CASCADE |
+| `additive_id` | `bigint` | NOT NULL, FK → `additives(id)` ON DELETE RESTRICT |
+| `created_at` | `timestamptz` | NOT NULL, default `now()` |
+
+- `PRIMARY KEY (menu_item_id, additive_id)`.
+
+No index on `additive_id`: additives are displayed, never filtered on. Add one if that changes.
 
 ### `menu_item_allergens`
 
@@ -146,11 +285,19 @@ Reference list, seeded, not imported per day.
 
 This table has no `updated_at`; a link either exists or does not.
 
+Rows record exactly the codes the source sent. A dish tagged `a1` gets one row for `a1` and **no** row for `a`. The parent relationship is not materialised here; it is resolved through `allergens.parent_code` when filtering. Writing the parent in as well would be a second copy of the hierarchy that can drift from the legend.
+
 ### `dietary_tags` and `menu_item_dietary_tags`
 
-`dietary_tags` mirrors `allergens`: `id`, `code` (NOT NULL, UNIQUE), `name_de`, `name_en`, timestamps. Seeded with at least `vegan` and `vegetarian` (FR-10).
+`dietary_tags` mirrors `additives`: `id`, `code` (NOT NULL, UNIQUE), `name_de`, `name_en`, timestamps. No `parent_code` — these are flat. Seeded with at least `vegan` and `vegetarian` (FR-10).
 
 `menu_item_dietary_tags` mirrors `menu_item_allergens`: composite primary key, `INDEX (dietary_tag_id)`, `ON DELETE RESTRICT` on the tag.
+
+These are a third, separate vocabulary. The source marks dishes with icons that carry **no codes**: Schwein, Geflügel, Vegetarisch, Hausgemacht, Rind, Fisch, Tier. Lab/Gelatine/Honig, Regional, Schaf, Meeresfrüchte, Vegan, Kräuterküche, BIO, AOK, Wild, Nachhaltiger Fang, Mensa Vital, Länderküche.
+
+v1 seeds only `vegan` and `vegetarian`, which is all FR-10 needs. The rest are a later dish-tags feature and must not be loaded into `allergens`: "Fisch" as an icon is a menu line, while `d` (Fisch) is an allergen declaration. They are not interchangeable, and treating an icon as an allergen declaration would be a safety defect.
+
+> TODO: Confirm how the API represents these icons before the import maps any of them to `vegan` or `vegetarian`.
 
 ### `import_runs`
 
@@ -308,7 +455,8 @@ The member limit cannot be expressed as a table constraint. Joining must run ins
 | `menus` | `(served_on)` | FR-1, FR-3 date lookup |
 | `menu_items` | `(menu_id)` | menu join |
 | `menu_items` | `UNIQUE (menu_id, position, name)` | FR-7 duplicate guard |
-| `menu_item_prices` | `UNIQUE (menu_item_id, tier)` | FR-4 |
+| `menu_item_prices` | `UNIQUE (menu_item_id, tier)` | FR-4, four tiers |
+| `allergens` | `UNIQUE (code)`, `(parent_code)` | FR-32 parent/child resolution |
 | `menu_item_allergens` | `(allergen_id)` | FR-11 exclusion |
 | `menu_item_dietary_tags` | `(dietary_tag_id)` | FR-10 |
 | `import_runs` | `(mensa_location_id, started_at DESC)` | FR-8 last run |
@@ -326,10 +474,16 @@ Numbered, one change each, never edited after running:
 1. `001_create_mensa_locations`
 2. `002_create_menus`
 3. `003_create_menu_items`
-4. `004_create_allergens_and_dietary_tags`
-5. `005_create_menu_item_prices`
-6. `006_create_import_runs`
+4. `004_create_allergens`
+5. `005_create_additives`
+6. `006_create_dietary_tags`
+7. `007_create_menu_item_prices`
+8. `008_create_import_runs`
 
-Later milestones add the user, study group and building tables. Seed data (locations, allergens, dietary tags, courses) stays in separate seed files, never inside a migration.
+`allergens`, `additives` and `dietary_tags` get one migration each rather than one shared migration. They are three separate vocabularies, and a single migration invites the merge this design exists to prevent.
+
+Later milestones add the user, study group and building tables. Seed data (locations, allergens, additives, dietary tags, courses) stays in separate seed files, never inside a migration.
+
+None of these files exist yet. This section is the specification for M3, not a record of work done.
 
 `updated_at` does not maintain itself. Either a shared trigger sets it on update, or every update statement sets it explicitly. Pick one in migration `001` and apply it consistently.
