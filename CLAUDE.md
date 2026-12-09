@@ -4,11 +4,20 @@ Full-stack web app for students at Hochschule Coburg: campus information and Men
 
 ## Stack
 - Frontend: React + TypeScript (`apps/web`)
-- Backend: Node.js + TypeScript (`apps/api`)
-- Database: PostgreSQL
-- Local setup: Docker Compose (`compose.yaml`)
+- Backend: Node.js 26 + TypeScript, Fastify 5 (`apps/api`)
+- Database: PostgreSQL 18 via `pg` (node-postgres), parameterized SQL only
+- Tests: `node:test` + `node:assert/strict`; Fastify `inject()` for route tests
+- Lint: ESLint + typescript-eslint
+- Local setup: Docker Compose (`compose.yaml`); Postgres published on 127.0.0.1 only
 - CI: GitHub Actions (`.github/workflows`)
 - Monorepo with npm workspaces (`apps/*`)
+
+## Decisions already made
+- TypeScript is pinned to 6.0.x because typescript-eslint does not support TypeScript 7 yet (7.0 ships no compiler API). Do not upgrade until typescript-eslint supports it.
+- Relative imports use `.ts` extensions (`rewriteRelativeImportExtensions`), so `npm run dev` runs `src/` directly.
+- Node 26 everywhere: Dockerfile, `engines`, CI. Change all three together or none.
+- Docker images use exact version tags, never `latest`.
+- No new dependency without asking me first and giving the reason.
 
 ## Phases
 Work through these in order. Each phase has its own instruction file with the rules for that part.
@@ -31,6 +40,10 @@ The docs are the source of truth. Before building a feature, check `docs/SRS.md`
 - Don't add dependencies without asking. Prefer the standard library and what is already installed.
 - Don't touch files unrelated to the task.
 - After a change, run lint, type check and tests if they exist.
+- One branch per milestone (e.g. `m3-database`), merged into main by pull request once CI is green. Never commit directly to main.
+- Do not push. I push myself.
+- I am learning. Explain plans and new files in plain language, and ask me before choosing between real alternatives.
+- When a milestone is done, update its status in `docs/DEVELOPMENT_ROADMAP.md` and show evidence for every "Done when" item.
 
 ## Code
 - Write only the code the task needs. No speculative features, unused parameters or "just in case" abstractions.
