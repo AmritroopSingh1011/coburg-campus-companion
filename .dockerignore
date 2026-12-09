@@ -1,0 +1,24 @@
+# Read relative to the build context, which is the repo root because
+# package-lock.json is hoisted there by npm workspaces.
+
+# Reinstalled inside the image; copying host builds would mix architectures.
+node_modules
+**/node_modules
+dist
+**/dist
+
+# Secrets never enter an image layer.
+.env
+.env.*
+
+.git
+.github
+.claude
+
+# Not needed at runtime.
+docs
+*.md
+apps/web
+
+*.log
+.DS_Store

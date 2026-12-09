@@ -4,5 +4,12 @@
   "private": true,
   "workspaces": [
     "apps/*"
-  ]
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "up": "docker compose up --build",
+    "down": "docker compose down",
+    "logs": "docker compose logs -f"
+  }
 }
