@@ -50,7 +50,7 @@ A closed day is **not** an error. It returns `200` with `"status": "closed"` (FR
 
 ---
 
-## Upstream source — OPEN ITEM
+## Upstream source
 
 Everything above and below describes **our own** API. This section describes the Studierendenwerk service our import reads from. The two must not be confused: our API is specified, theirs is observed.
 
@@ -59,19 +59,141 @@ Everything above and below describes **our own** API. This section describes the
 | Base | `https://sls.swo.bayern/api` |
 | Location id | `320` Hauptmensa Coburg, `390` Campus Design Coburg |
 | `GET /api/locations` | Confirmed working. Returns the location list |
-| `POST /api/meals` | The menu data. A plain `GET` returns 404 |
-| `POST /api/categorie` | Not examined |
-| `POST /api/pdf-options` | Not examined |
+| `POST /api/categorie` | Dish count per category for one date |
+| `POST /api/meals` | The dishes for one date, location and category list |
+| `POST /api/pdf-options` | PDF export options. Not used |
 
-> **OPEN ITEM — blocks M4.** The request body for `POST /api/meals` and the shape of its response are not yet known. They will be captured from the browser's network inspector and recorded here before M0 closes.
->
-> Nothing about this payload may be guessed. Until it is recorded:
->
-> 1. The fetcher stays a stub with an explicit `TODO`.
-> 2. No field mapping from the upstream response to `menu_items` is written.
-> 3. No code assumes the response is a list, an object, keyed by date, or anything else.
->
-> This is the last thing blocking M0.
+Captured 09.12.2026 from the browser's network inspector on `https://sls.swo.bayern/hauptmensa-coburg`.
+
+### `GET /api/locations`
+
+Grouped by city. The Coburg entry:
+
+```json
+{
+  "name": "Coburg",
+  "name_normalized": "coburg",
+  "locations": [
+    { "id": 320, "name": "Coburg Mensa", "name_normalized": "hauptmensa-coburg" },
+    { "id": 390, "name": "Campus Design", "name_normalized": "campus-design-coburg" }
+  ]
+}
+```
+
+The other endpoints take the location by `name_normalized`, not by `id`.
+
+### `POST /api/categorie`
+
+Request, `Content-Type: application/json`:
+
+```json
+{
+  "location_name": "hauptmensa-coburg",
+  "date": "2026-12-10",
+  "categories": [["main"], ["vegan"], ["night"], ["side"], ["dessert"], ["salad"], ["pasta_counter"], ["food_truck"]]
+}
+```
+
+Response: one entry per requested category, e.g. `[{ "categories": ["main"], "meals_count": 5 }, ...]`.
+
+The categories here are nested arrays. `/api/meals` takes a flat list.
+
+### `POST /api/meals`
+
+Request, `Content-Type: application/json`:
+
+```json
+{ "date": "2026-12-10", "location_name": "hauptmensa-coburg", "categories": ["main"] }
+```
+
+The web page sends one request per category tab. The response is a JSON array of dishes. One element, with the image block shortened:
+
+```json
+{
+  "prod": "10.12.2026",
+  "rezeptur": 5871,
+  "rezeptur_id": 5871,
+  "location_id": 320,
+  "location_name": "Coburg Mensa",
+  "id": "4",
+  "title": "Sale: Mac and cheese",
+  "title_eng": "Mac and cheese",
+  "student": 2.35,
+  "bedienstete": 3.05,
+  "gaeste": 4.25,
+  "sonder": 2.65,
+  "allergens": "1,2,3,14,16,c,f,g,i,j,a1,a3",
+  "essenssymbole": "65",
+  "klimateller": false,
+  "kraeuterkueche": 0,
+  "co2": 914,
+  "calorific_kj": 3856,
+  "calorific": 921,
+  "fat": 38,
+  "saturated_fatty_acids": 20.2,
+  "carbohydrates": 109.4,
+  "sugar": 8.5,
+  "fiber": 4.9,
+  "protein": 32.4,
+  "salt": 4,
+  "filename": "5871.jpg",
+  "image_modified": 612095122406691,
+  "image": { "...": "responsive image options, not used" }
+}
+```
+
+Field mapping for the import:
+
+| Source field | Type | Target | Note |
+| :- | :- | :- | :- |
+| `prod` | string, `DD.MM.YYYY` | `menus.served_on` | Convert to ISO |
+| `title` | string | `menu_items.name` | Stored raw, `Sale: ` prefix kept |
+| `title_eng` | string | — | English dish name. Not in the schema yet; relevant to NFR-24 |
+| `student` | number, euros | tier `student` | |
+| `bedienstete` | number, euros | tier `staff` | |
+| `gaeste` | number, euros | tier `guests` | |
+| `sonder` | number, euros | tier `special_price` | |
+| `allergens` | string | allergen and additive rows, `unknown_codes` | Mixed list, comma-separated. The JSON has no spaces; the page adds them for display |
+| `essenssymbole` | string | `menu_item_dietary_tags` | Comma-separated icon ids, e.g. `"51,57"` |
+| request category | — | `menu_items.category`, `price_unit` | The dish carries no category or unit field of its own |
+| `rezeptur_id` | number | — | Recipe id. Candidate key for matching a dish across re-imports |
+| `id` | string | — | Position within this response (`"0"`, `"4"`). Not a stable id; never use it as a key |
+| `co2`, nutrition fields, `klimateller`, `kraeuterkueche` | | — | Deferred, as `DATABASE_DESIGN.md` notes |
+
+Prices arrive as euro decimals. Convert with `Math.round(value * 100)`; truncation turns `2.35` into `234`.
+
+Behaviour seen on 09.12.2026:
+
+1. A closed day (Sunday 13.12.2026) and an empty category both return `200` with `[]`. The two look identical, so a date counts as closed (FR-5) only when every category is empty.
+2. Category `salad` is the "Snack, Salat €/100g" tab. Its dishes carry no unit field; the per-100 g unit exists only in the tab label. The import therefore sets `price_unit = per_100g` for `salad` and `portion` for everything else. Pin this with a test fixture.
+3. Salad prices were 0.85 / 0.95 / 1.15 / 0.85 €, with `sonder` equal to `student`. The tier offsets differ from the main dishes, which confirms that no tier may be derived from another (FR-4).
+
+#### Dietary icons
+
+`essenssymbole` carries ids only. The table below comes from the web page's own JavaScript bundle, not from a documented API, so it can change without notice.
+
+| Id | Name (de) | Name (en) |
+| :- | :- | :- |
+| `51` | Hausgemacht | Homemade |
+| `52` | Regional | Regional |
+| `53` | Vegetarisch | Vegetarian |
+| `54` | Vegan | Vegan |
+| `55` | Wild | Wild |
+| `56` | Schwein | Pork |
+| `57` | Rind | Beef |
+| `58` | Schaf | Sheep |
+| `59` | Geflügel | Poultry |
+| `60` | Fisch | Fish |
+| `61` | Nachhaltiger Fang | Sustainable Catch |
+| `62` | Meeresfrüchte | Seafood |
+| `63` | Mensa Vital | Mensa Vital |
+| `64` | Kräuterküche | Herb Kitchen |
+| `65` | Tier. Lab/Gelatine/Honig | Animal rennet/gelatine/honey |
+| `66` | BIO | Organic |
+| `67` | Länderküche | Country Kitchen |
+
+v1 uses only `54` and `53` (FR-10). Vegan dishes were tagged `54` without `53`, so the vegetarian filter must include vegan dishes. An id missing from this table is ignored for filtering and logged.
+
 
 Two constraints already settled and not open:
 

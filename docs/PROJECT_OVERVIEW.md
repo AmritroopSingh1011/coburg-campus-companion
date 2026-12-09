@@ -84,9 +84,9 @@ Endpoints seen:
 | Method | Path | Purpose |
 | :- | :- | :- |
 | `GET` | `/api/locations` | Location list. Coburg Mensa = `320`, Campus Design = `390` |
-| `POST` | `/api/meals` | The menu data. A plain `GET` returns 404 |
-| `POST` | `/api/categorie` | Not yet examined |
-| `POST` | `/api/pdf-options` | Not yet examined |
+| `POST` | `/api/meals` | The dishes for one date, location and category |
+| `POST` | `/api/categorie` | Dish count per category for one date |
+| `POST` | `/api/pdf-options` | PDF export options. Not used |
 
 ### The old source is dead
 
@@ -100,7 +100,7 @@ OpenMensa was checked and ruled out: it carries 83 canteens within 90 km of Cobu
 2. The import calls the JSON API directly.
 3. There is no `robots.txt` on `sls.swo.bayern`. The import therefore fetches at most twice a day and identifies itself with a User-Agent carrying the application name and a contact address (FR-35).
 
-> TODO: The request body for `POST /api/meals` and its response shape are not yet known. They will be captured from the browser's network inspector. Until they are, the fetcher stays a stub — nothing about the payload or the response may be guessed, because the shape of `menu_items` depends on it.
+Request and response formats were captured from the browser's network inspector on 09.12.2026 and are recorded in `API_SPECIFICATION.md`, together with the field mapping for the import.
 
 ## Open questions
 
@@ -112,14 +112,17 @@ Settled on 07.12.2026:
 - ~~Price tiers~~ — four: `student`, `staff`, `guests`, `special_price`.
 - ~~Allergen and additive codes~~ — legend captured verbatim; seeded in `DATABASE_DESIGN.md`.
 
+Settled on 09.12.2026:
+
+- ~~`POST /api/meals` request body and response shape~~ — recorded in `API_SPECIFICATION.md`.
+- ~~How the API represents the dietary icons~~ — numeric ids in `essenssymbole`; `54` vegan, `53` vegetarian.
+
 Still open:
 
-1. The `POST /api/meals` request body and response shape. Blocks the import.
-2. Whether automated access is permitted, and the menu's update frequency. Enquiry sent to the operator.
-3. A dish with additives but no allergen letters: declared allergen-free, or data not supplied? Treated as unknown until answered.
-4. How the API represents the dietary icons, so `vegan` and `vegetarian` can be mapped.
-5. Mensa opening hours and serving times.
-6. Campus locations and buildings to cover.
-7. How students authenticate: university SSO, `@hs-coburg.de` email verification, or plain email and password.
-8. Who reviews reported study groups, and the report threshold.
-9. Impressum content and the named data controller.
+1. Whether automated access is permitted, and the menu's update frequency. Enquiry sent to the operator.
+2. A dish with additives but no allergen letters: declared allergen-free, or data not supplied? Treated as unknown until answered.
+3. Mensa opening hours and serving times.
+4. Campus locations and buildings to cover.
+5. How students authenticate: university SSO, `@hs-coburg.de` email verification, or plain email and password.
+6. Who reviews reported study groups, and the report threshold.
+7. Impressum content and the named data controller.

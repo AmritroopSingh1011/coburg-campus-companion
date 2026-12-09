@@ -26,9 +26,9 @@ Done when:
 2. The data source is confirmed: provider, base URL, location id, transport. — **done 07.12.2026**
 3. Price tiers are confirmed and recorded. — **done**, four tiers
 4. The allergen and additive legend is captured verbatim and written into `DATABASE_DESIGN.md` as seed data. — **done**
-5. The `POST /api/meals` request body and response shape are recorded in `API_SPECIFICATION.md`. — **open**
+5. The `POST /api/meals` request body and response shape are recorded in `API_SPECIFICATION.md`. — **done 09.12.2026**
 
-**Status: done except item 5.** That one open item is the only thing left in M0, and it blocks M4, not M1 or M2.
+**Status: done 09.12.2026.**
 
 Deliberately *not* part of M0's definition of done:
 
@@ -75,7 +75,7 @@ Deployment workflows are out of scope until a deploy target exists.
 
 **Area:** `apps/api/src/db/`, migrations — rules in `.claude/rules/database.md`.
 
-**No longer blocked.** The schema is fully specified: tiers, units, the allergen and additive legend, and `parent_code` are all settled. Only the import's field mapping waits on decision 4, and that belongs to M4.
+**No longer blocked.** The schema is fully specified: tiers, units, the allergen and additive legend, and `parent_code` are all settled.
 
 **Goal:** menu tables exist, with constraints enforced in the database.
 
@@ -98,7 +98,7 @@ Criterion 7 matters because the seed is a transcription of a safety document. A 
 
 **Area:** `apps/api/` — rules in `apps/api/CLAUDE.md`.
 
-**Blocked by:** decision 4, the `POST /api/meals` payload. The read endpoints can be built against seeded fixtures before it arrives; the fetcher cannot.
+**No longer blocked.** Decisions 4 and 7 were settled on 09.12.2026. The request, response and field mapping are in `API_SPECIFICATION.md`.
 
 **Covers:** FR-1 to FR-9, FR-31 to FR-35.
 
@@ -190,40 +190,40 @@ Done when:
 
 Each blocks the milestone named. They are marked `TODO:` in the docs and need answers before that milestone starts.
 
-Settled 07.12.2026:
+Settled:
 
 | # | Decision | Outcome |
 | :- | :- | :- |
-| 1 | Mensa data source and format | `https://sls.swo.bayern/api`, JSON, location `320`. Old domain dead; OpenMensa has no Coburg entry; no HTML scraping |
-| 2 | Price tiers | Four: `student`, `staff`, `guests`, `special_price`. All stored, none derived |
-| 3 | Allergen and additive codes | Legend captured verbatim. Allergens and additives separated; `parent_code` added |
+| 1 | Mensa data source and format | `https://sls.swo.bayern/api`, JSON, location `320` (07.12.2026). Old domain dead; OpenMensa has no Coburg entry; no HTML scraping |
+| 2 | Price tiers | Four: `student`, `staff`, `guests`, `special_price`. All stored, none derived (07.12.2026) |
+| 3 | Allergen and additive codes | Legend captured verbatim. Allergens and additives separated; `parent_code` added (07.12.2026) |
+| 4 | `POST /api/meals` payload and response shape | Recorded in `API_SPECIFICATION.md`, with the field mapping (09.12.2026) |
+| 7 | How the API marks the dietary icons | Numeric ids in `essenssymbole`: `54` vegan, `53` vegetarian (09.12.2026) |
 
 Still open:
 
 | # | Decision | Blocks | Why it blocks |
 | :- | :- | :- | :- |
-| 4 | `POST /api/meals` payload and response shape | M0, M4 | The field mapping into `menu_items` depends on it. Guessing produces a schema that mismatches reality |
 | 5 | Permitted use and update frequency | M4 (soft) | Sets the fetch schedule and `isStale`. Enquiry sent; work proceeds at a low rate meanwhile |
 | 6 | Additives-only dish: allergen-free or data missing? | M4 (soft) | Specified as unknown until answered, which is the safe reading |
-| 7 | How the API marks the dietary icons | M4 | Needed to map `vegan` and `vegetarian` for FR-10 |
 | 8 | Authentication method | M6 | Decides the `users` table and every auth endpoint |
 | 9 | Course catalogue source | M6 | Decides whether `courses` is imported or seeded |
 | 10 | Who reviews reported groups, and the threshold | M6 | Without an owner, FR-27 should be withdrawn and free-text titles dropped |
 | 11 | Impressum content and data controller | M6, any public deploy | Legally required |
 | 12 | Building, address and opening-hours data | M7 | Cannot be written from memory |
 
-Decision 4 is the only one blocking the critical path, and it blocks M4 — not M1 or M2. Those can start now.
+Nothing blocks the critical path from M1 to M5.
 
 Decisions 5 and 6 are marked soft: each has a safe default already specified, so M4 can proceed and be tightened later rather than waiting.
 
 ## Order and dependencies
 
 ```
-M0 planning  (done except the /api/meals payload)
+M0 planning  (done)
    └─> M1 local environment          ← ready to start, blocked by nothing
           └─> M2 CI
                  └─> M3 database schema        (unblocked 07.12.2026)
-                        └─> M4 import + read API   (needs decision 4)
+                        └─> M4 import + read API
                                └─> M5 web app  ──► v1 ships
                                       ├─> M6 accounts + study groups (needs decisions 8, 10, 11)
                                       └─> M7 campus info (needs decision 12)
@@ -231,4 +231,4 @@ M0 planning  (done except the /api/meals payload)
 
 M6 and M7 are independent of each other and can be done in either order, or dropped if time runs out. M0 to M5 are the minimum that delivers something students can use.
 
-M1, M2 and M3 can all be built now. Decision 4 only bites at M4, and even there the read endpoints can be developed against fixtures while the fetcher stays a stub.
+M1 to M5 can all be built now.

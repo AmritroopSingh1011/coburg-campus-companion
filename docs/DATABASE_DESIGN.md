@@ -117,7 +117,7 @@ Constraints and indexes:
 
 `price_unit` sits on `menu_items`, not on `menu_item_prices`, because the unit is a property of the dish: all four tier prices for a Snack/Salat entry are per 100 g. Putting it on the price row would allow four rows to disagree about what they measure.
 
-> TODO: The four categories above are the ones observed on 07.12.2026. Confirm the full set from the API response before adding a CHECK constraint on `category`.
+> TODO: The source's category keys are `main`, `vegan`, `night`, `side`, `dessert`, `salad`, `pasta_counter` and `food_truck` (see `API_SPECIFICATION.md`). Decide whether `category` stores the key or the German label before adding a CHECK constraint.
 
 > TODO: Many dish names arrive prefixed `Sale: `. It is not yet known whether this marks a discount or a serving counter. Store the raw name unchanged until the JSON shows which; do not strip the prefix.
 
@@ -138,7 +138,7 @@ One row per dish per price tier (FR-4). Four tiers, confirmed 07.12.2026.
 
 - `UNIQUE (menu_item_id, tier)`.
 
-The tier keys come from the source's `priceSelector`. German display labels are the client's business and are not stored:
+The tier keys are the ones the source's web page uses in its price selector and URL (`#/2026-12-10/student`). The JSON from `/api/meals` names the same prices `student`, `bedienstete`, `gaeste` and `sonder`; the import maps them (see `API_SPECIFICATION.md`). German display labels are the client's business and are not stored:
 
 | `tier` | Display label |
 | :- | :- |
@@ -147,7 +147,7 @@ The tier keys come from the source's `priceSelector`. German display labels are 
 | `guests` | Gäste |
 | `special_price` | Sondertarif |
 
-The label is `Student`, not `Studierende`. `guests` is plural while the others are singular; that is the source's spelling and is kept rather than normalised, so the key always matches what the API sends.
+The label is `Student`, not `Studierende`. `guests` is plural while the others are singular; that is the page's spelling and is kept rather than normalised.
 
 All four prices are stored per dish, straight from the source. They must **not** be derived from the student price. On 07.12.2026 the observed offsets happened to be uniform (+0.70 / +1.90 / +0.30 €), but that is an observation about one day, not a rule, and a pricing change would silently corrupt three tiers out of four.
 
@@ -293,11 +293,11 @@ Rows record exactly the codes the source sent. A dish tagged `a1` gets one row f
 
 `menu_item_dietary_tags` mirrors `menu_item_allergens`: composite primary key, `INDEX (dietary_tag_id)`, `ON DELETE RESTRICT` on the tag.
 
-These are a third, separate vocabulary. The source marks dishes with icons that carry **no codes**: Schwein, Geflügel, Vegetarisch, Hausgemacht, Rind, Fisch, Tier. Lab/Gelatine/Honig, Regional, Schaf, Meeresfrüchte, Vegan, Kräuterküche, BIO, AOK, Wild, Nachhaltiger Fang, Mensa Vital, Länderküche.
+These are a third, separate vocabulary. The source marks dishes with icons. The API sends them as numeric ids in `essenssymbole`; the id table is in `API_SPECIFICATION.md`. The icons are: Schwein, Geflügel, Vegetarisch, Hausgemacht, Rind, Fisch, Tier. Lab/Gelatine/Honig, Regional, Schaf, Meeresfrüchte, Vegan, Kräuterküche, BIO, AOK, Wild, Nachhaltiger Fang, Mensa Vital, Länderküche.
 
 v1 seeds only `vegan` and `vegetarian`, which is all FR-10 needs. The rest are a later dish-tags feature and must not be loaded into `allergens`: "Fisch" as an icon is a menu line, while `d` (Fisch) is an allergen declaration. They are not interchangeable, and treating an icon as an allergen declaration would be a safety defect.
 
-> TODO: Confirm how the API represents these icons before the import maps any of them to `vegan` or `vegetarian`.
+The import maps `54` to `vegan` and `53` to `vegetarian`, and nothing else in v1. Vegan dishes carry `54` without `53`, so the vegetarian filter has to include dishes tagged `vegan`.
 
 ### `import_runs`
 
