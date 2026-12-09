@@ -27,6 +27,6 @@ test('GET /api/health reports degraded when the database is unreachable', async 
 
   const response = await app.inject({ method: 'GET', url: '/api/health' });
 
-  assert.equal(response.statusCode, 500);
+  assert.equal(response.statusCode, 503);
   assert.deepEqual(response.json(), { status: 'degraded', database: 'unreachable' });
 });
