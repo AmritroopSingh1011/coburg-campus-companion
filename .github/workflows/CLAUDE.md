@@ -11,3 +11,7 @@ GitHub Actions.
 - A failing step must fail the job. No `continue-on-error` to hide failures.
 - Clear names for jobs and steps.
 - Add a deployment workflow only once there is a deploy target, and ask me first.
+- Step order: install, lint, typecheck, test, build. CI stops at the first failing step.
+- To prove a step fails: one deliberate error per commit, pushed alone, reverted before the next one.
+- From M3 on: a Postgres service container for database tests, with throwaway credentials set in the workflow, never real secrets.
+- Job names must stay unique and stable, because branch protection requires checks by name.

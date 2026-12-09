@@ -27,3 +27,7 @@ Components never call `fetch` directly; they go through `api/` or a hook.
 - Semantic HTML (`button`, `nav`, `main`, `label`), alt text on images, everything usable with the keyboard.
 - One styling approach for the whole app, mobile-first.
 - API base URL comes from env, never hardcoded.
+- Before writing any UI, read `docs/UI_DESIGN.md`. If it does not exist yet, stop and ask me: the design is decided before M5.
+- No fonts, scripts or analytics loaded from third-party servers (NFR-15). Use system fonts or self-hosted font files.
+- Keep the initial bundle under 200 KB gzipped (NFR-4). Ask before adding any UI library.
+- Own branding only. Nothing may imitate the Studierendenwerk's look, colours or logo.

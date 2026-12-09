@@ -1,11 +1,8 @@
-import Fastify from 'fastify';
+import { buildApp } from './app.ts';
 import { config } from './lib/config.ts';
-import { pool } from './db/pool.ts';
-import { registerHealthRoute } from './routes/health.ts';
+import { pool, isDatabaseReachable } from './db/pool.ts';
 
-const app = Fastify({ logger: true });
-
-await registerHealthRoute(app);
+const app = buildApp({ probeDatabase: isDatabaseReachable, logger: true });
 
 // Compose sends SIGTERM on `docker compose stop`. Closing the server and the
 // pool lets in-flight queries finish; without this the container is SIGKILLed

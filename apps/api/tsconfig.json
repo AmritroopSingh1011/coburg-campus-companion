@@ -1,3 +1,6 @@
+// Covers src and tests, and emits nothing. This is what the editor, the
+// linter and `npm run typecheck` read, so a type error in a test fails too.
+// Emitting is tsconfig.build.json's job.
 {
   "compilerOptions": {
     "target": "es2024",
@@ -5,9 +8,7 @@
     "module": "nodenext",
     "moduleResolution": "nodenext",
 
-    "rootDir": "src",
-    "outDir": "dist",
-    "sourceMap": true,
+    "noEmit": true,
 
     "strict": true,
     "noUncheckedIndexedAccess": true,
@@ -30,6 +31,6 @@
 
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "tests/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

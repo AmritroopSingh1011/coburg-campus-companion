@@ -1,5 +1,9 @@
 # syntax=docker/dockerfile:1
 
+# Both stages pin the version in .nvmrc, which CI reads for its own Node and
+# then checks against these lines. A FROM cannot read a file, so the check
+# lives in the workflow.
+
 # ---- build stage ----------------------------------------------------------
 FROM node:26.14.0-alpine AS builder
 WORKDIR /app
@@ -10,7 +14,7 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
 RUN npm ci --workspace @coburg/api --include-workspace-root
 
-COPY apps/api/tsconfig.json apps/api/tsconfig.json
+COPY apps/api/tsconfig.json apps/api/tsconfig.build.json apps/api/
 COPY apps/api/src apps/api/src
 RUN npm run build --workspace @coburg/api
 

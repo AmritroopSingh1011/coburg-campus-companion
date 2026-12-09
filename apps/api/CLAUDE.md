@@ -25,7 +25,12 @@ Each layer does its own job. Routes stay thin. No SQL in routes.
 - async/await only. No unhandled promises.
 - Map database rows to response types; don't send rows straight to the client.
 - No secrets or stack traces in responses.
+- Validate params, query and body with Fastify route schemas (JSON Schema), and map validation errors to the shared error shape.
 
 ## Tests
 - Unit tests for services. Route tests check status code and response shape.
 - Follow the existing test layout; don't invent a second one.
+- Create the app through `buildApp(...)` with its dependencies passed in (such as the database probe), so tests need no env vars and no running server.
+- Route tests use `app.inject()`. No supertest.
+- Unit tests fake their dependencies. Tests that prove database constraints (from M3 on) run against a real Postgres: locally via compose, in CI via a service container.
+- Test files live in `tests/**/*.test.ts` and run with `node --test`.
