@@ -34,7 +34,7 @@ Deliberately *not* part of M0's definition of done:
 
 - Permission for automated access. An enquiry has gone to the operator; a reply may take weeks. Work proceeds at a low fetch rate with an identifying User-Agent (FR-35) and stops if the operator objects.
 - The dish-with-additives-but-no-allergen-letters question. The safe reading is already specified: treat it as unknown (FR-15). A later answer can only relax that, never tighten it.
-- Opening hours, buildings, authentication, Impressum. None of these block M1 to M5.
+- Opening hours, buildings, authentication, Impressum, hosting. None of these block M1 to M5.
 
 Blocking M0 on a third party's reply would stall a project that can otherwise proceed. Blocking it on item 5 is correct, because guessing a payload shape produces a schema that silently mismatches reality.
 
@@ -69,7 +69,7 @@ Done when:
 3. No `continue-on-error` masks a failure.
 4. Node version matches the one in the API image.
 
-Deployment workflows are out of scope until a deploy target exists.
+Deployment workflows belong to M5b.
 
 ## M3 — Database schema
 
@@ -122,7 +122,7 @@ Done when:
 14. No endpoint builds SQL by string concatenation (NFR-8).
 15. `GET /api/additives` is not reachable from any filter-building code path (FR-34).
 
-## M5 — Menu web app — **v1 ships here**
+## M5 — Menu web app
 
 **Area:** `apps/web/` — rules in `apps/web/CLAUDE.md`.
 
@@ -150,7 +150,33 @@ Done when:
 16. German and English both render; German is the default (NFR-24).
 17. Prices read `3,50 €` and dates `07.12.2026` (NFR-25, NFR-26). Tier labels read `Student`, `Bedienstete`, `Gäste`, `Sondertarif`.
 
-At this point the app is useful to a student even though nothing after M5 exists.
+At this point v1 is feature-complete, but it only runs on a developer machine. M5b puts it in front of students.
+
+## M5b — Public deployment — **v1 ships here**
+
+**Area:** `infra/`, `.github/workflows/` — rules in `infra/CLAUDE.md` and `.github/workflows/CLAUDE.md`.
+
+**Blocked by:** decision 13 (hosting) and decision 11 (Impressum and data controller).
+
+**Covers:** NFR-7, NFR-11, NFR-15, NFR-16, and FR-7 and FR-35 running in production.
+
+**Goal:** a student can open the app on their phone over the internet.
+
+M5 alone cannot ship. The import runs twice a day (FR-7, FR-35) and needs a machine that is always on, and a German site that is publicly reachable needs an Impressum and a privacy policy before it goes live.
+
+Scope: hosting for the API and PostgreSQL, the web build served as static files, a domain, HTTPS, the scheduled import running on the server, a deploy workflow, Impressum and privacy policy pages.
+
+Done when:
+
+1. The app is reachable on its own domain over HTTPS, and plain HTTP redirects to HTTPS (NFR-7).
+2. The scheduled import runs on the server, at most twice a day, with no developer machine switched on (FR-7, FR-35).
+3. Production secrets exist only in the host's environment settings, never in the repository or an image (NFR-11).
+4. A privacy policy and Impressum are reachable from every page (NFR-16).
+5. Browsing menus sets no tracking cookies and loads no fonts, scripts or analytics from third parties (NFR-15).
+6. Deploying is documented in `README.md` and repeatable by someone other than the author.
+7. The definition of done above still holds for everything deployed.
+
+v1 stores no account data, so backups are not part of M5b. They become required in M6, when user data appears.
 
 ## M6 — Accounts and study groups — **v2**
 
@@ -170,9 +196,10 @@ Done when:
 6. Account deletion invalidates the session immediately and purges within 30 days (NFR-12).
 7. Export returns the user's stored data in machine-readable form (NFR-13).
 8. No log line contains a password, token or full email address (NFR-17).
-9. A privacy policy and Impressum are reachable from every page (NFR-16).
+9. The privacy policy from M5b is updated to cover account data before registration opens (NFR-16).
+10. The production database is backed up automatically, and restoring a backup into an empty database has been tested once.
 
-Requirement 9 is a legal prerequisite for a publicly reachable German site, not a nice-to-have. It gates any public deployment, including a v1-only one.
+The Impressum and the first version of the privacy policy moved to M5b, because they gate any public deployment, including a v1-only one. M6 only extends the policy to cover accounts.
 
 ## M7 — Campus information — **v3**
 
@@ -209,10 +236,11 @@ Still open:
 | 8 | Authentication method | M6 | Decides the `users` table and every auth endpoint |
 | 9 | Course catalogue source | M6 | Decides whether `courses` is imported or seeded |
 | 10 | Who reviews reported groups, and the threshold | M6 | Without an owner, FR-27 should be withdrawn and free-text titles dropped |
-| 11 | Impressum content and data controller | M6, any public deploy | Legally required |
+| 11 | Impressum content and data controller | M5b | Legally required before the site is public |
 | 12 | Building, address and opening-hours data | M7 | Cannot be written from memory |
+| 13 | Hosting for the API, database and web app | M5b | Decides how the import is scheduled, where secrets live and what it costs. Prefer hosting in the EU: server logs hold IP addresses, which count as personal data under GDPR |
 
-Nothing blocks the critical path from M1 to M5.
+Nothing blocks the critical path from M1 to M5. M5b needs decisions 11 and 13 before it starts.
 
 Decisions 5 and 6 are marked soft: each has a safe default already specified, so M4 can proceed and be tightened later rather than waiting.
 
@@ -224,11 +252,12 @@ M0 planning  (done)
           └─> M2 CI
                  └─> M3 database schema        (unblocked 07.12.2026)
                         └─> M4 import + read API
-                               └─> M5 web app  ──► v1 ships
-                                      ├─> M6 accounts + study groups (needs decisions 8, 10, 11)
-                                      └─> M7 campus info (needs decision 12)
+                               └─> M5 web app
+                                      └─> M5b public deployment  ──► v1 ships  (needs decisions 11, 13)
+                                             ├─> M6 accounts + study groups (needs decisions 8, 10)
+                                             └─> M7 campus info (needs decision 12)
 ```
 
-M6 and M7 are independent of each other and can be done in either order, or dropped if time runs out. M0 to M5 are the minimum that delivers something students can use.
+M6 and M7 are independent of each other and can be done in either order, or dropped if time runs out. M0 to M5b are the minimum that delivers something students can use.
 
-M1 to M5 can all be built now.
+M1 to M5 can all be built now. Start looking at hosting and the Impressum during M4 or M5, so M5b does not wait on them.

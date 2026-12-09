@@ -62,6 +62,7 @@ Staff and guests can read menus but are not a target group; they pay a different
 | Local setup | Docker Compose (`compose.yaml`) |
 | CI | GitHub Actions (`.github/workflows`) |
 | Repository | npm workspaces monorepo (`apps/*`) |
+| Hosting | Not decided yet; see `DEVELOPMENT_ROADMAP.md`, decision 13 |
 
 The API never serves upstream menu data straight through. It stores menus in PostgreSQL so the app keeps working when the source is unavailable (G-4).
 
@@ -126,3 +127,4 @@ Still open:
 5. How students authenticate: university SSO, `@hs-coburg.de` email verification, or plain email and password.
 6. Who reviews reported study groups, and the report threshold.
 7. Impressum content and the named data controller.
+8. Where to host the API, database and web app.
