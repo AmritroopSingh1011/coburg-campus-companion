@@ -71,10 +71,19 @@ Scope: a single `ci.yml` running `npm ci`, lint, type check, test and build acro
 
 Done when:
 
-1. The workflow runs on push and pull request to `main`.
-2. A deliberately broken lint rule, type error and failing test each fail the job.
-3. No `continue-on-error` masks a failure.
-4. Node version matches the one in the API image.
+1. The workflow runs on push and pull request to `main`. — **done**
+2. A deliberately broken lint rule, type error and failing test each fail the job. — **done 09.12.2026**, proven by three runs on the `m2-ci` pull request, one break at a time
+3. No `continue-on-error` masks a failure. — **done**, the job stops at the first failing step
+4. Node version matches the one in the API image. — **done**, `.nvmrc` holds `26.14.0` and a guard step fails the job if `apps/api/Dockerfile` pins anything else
+
+**Status: done 09.12.2026.** Item 4 of the global *Definition of done* — CI green on `main` — completes when `m2-ci` merges. The workflow is proven both to pass and to fail.
+
+Four decisions worth recording, because each is easy to get wrong later:
+
+- **TypeScript is pinned to `~6.0.3`.** `typescript-eslint` declares `typescript ">=4.8.4 <6.1.0"`, and TypeScript 7.0 ships no compiler API for it to read. Every option in `tsconfig.json` predates 6.0, so the build loses nothing. Installing past the pin needs `--force`, which yields a linter that parses no types and reports no type-aware errors — a green lint step that checks nothing.
+- **Two tsconfigs.** `tsconfig.json` spans `src` and `tests` and emits nothing; it is what the editor, the linter and `npm run typecheck` read, so a type error in a test fails CI. `tsconfig.build.json` emits `dist` from `src` alone, so no test reaches the runtime image.
+- **Lint is type-aware** (`recommendedTypeChecked`). That is what enforces "no unhandled promises" and "no `any`" from `apps/api/CLAUDE.md`; plain ESLint can see neither. `node:test`'s `test()` is allow-listed for `no-floating-promises`, because the runner awaits it itself.
+- **Tests run on `node:test` with `app.inject()`**, so no test library is installed. The health route takes its database probe as an argument, which is why both the `200` and the `503` case need no database and no port. Tests that require a real Postgres arrive in M3.
 
 Deployment workflows belong to M5b.
 
