@@ -22,6 +22,18 @@ export default tseslint.config(
     },
   },
 
+  {
+    files: ['apps/*/tests/**/*.ts'],
+    rules: {
+      // node:test's test() returns a promise the runner awaits itself, so a
+      // bare call is correct here and not a forgotten await.
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        { allowForKnownSafeCalls: [{ from: 'package', name: 'test', package: 'node:test' }] },
+      ],
+    },
+  },
+
   // This config file itself is plain JavaScript and belongs to no tsconfig.
   {
     files: ['**/*.mjs'],
