@@ -5,7 +5,7 @@ import { registerHealthRoute } from './routes/health.ts';
 
 const app = Fastify({ logger: true });
 
-await registerHealthRoute(app);
+registerHealthRoute(app);
 
 // Compose sends SIGTERM on `docker compose stop`. Closing the server and the
 // pool lets in-flight queries finish; without this the container is SIGKILLed

@@ -10,7 +10,7 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
 RUN npm ci --workspace @coburg/api --include-workspace-root
 
-COPY apps/api/tsconfig.json apps/api/tsconfig.json
+COPY apps/api/tsconfig.json apps/api/tsconfig.build.json apps/api/
 COPY apps/api/src apps/api/src
 RUN npm run build --workspace @coburg/api
 
