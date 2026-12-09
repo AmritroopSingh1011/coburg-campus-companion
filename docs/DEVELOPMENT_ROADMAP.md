@@ -95,7 +95,7 @@ Deployment workflows belong to M5b.
 
 **Goal:** menu tables exist, with constraints enforced in the database.
 
-Scope: migrations `001`–`008` from `DATABASE_DESIGN.md`, plus seed files for locations, allergens, additives and dietary tags.
+Scope: migrations `001`–`011` from `DATABASE_DESIGN.md`, plus seed files for locations, allergens, additives and dietary tags.
 
 Done when:
 
