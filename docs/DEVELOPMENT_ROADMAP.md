@@ -48,11 +48,18 @@ Scope: `compose.yaml` with pinned `postgres` and `api` images, named volume for 
 
 Done when:
 
-1. `docker compose up` on a fresh clone starts both services.
-2. `GET /api/health` returns `200` with `{"status":"ok","database":"ok"}`.
-3. Stopping and restarting keeps database contents (named volume).
-4. No secret appears in `compose.yaml`, any Dockerfile or any committed file.
-5. No image uses the `latest` tag.
+1. `docker compose up` on a fresh clone starts both services. — **done**
+2. `GET /api/health` returns `200` with `{"status":"ok","database":"ok"}`. — **done**
+3. Stopping and restarting keeps database contents (named volume). — **done**, verified by writing a row, running `docker compose down`, restarting and reading it back
+4. No secret appears in `compose.yaml`, any Dockerfile or any committed file. — **done**
+5. No image uses the `latest` tag. — **done**, `postgres:18.7-alpine` and `node:26.14.0-alpine`
+
+**Status: all five criteria met.** Items 1, 3 and 4 of the global *Definition of done* (lint, tests, green CI) are **not** met and are deferred to M2, which is where the linter, the test runner and the workflow are set up. M1 ships no business logic, so there is nothing yet for a unit test to assert beyond what the healthcheck already proves.
+
+Two decisions worth recording, because both are easy to get wrong later:
+
+- **Postgres 18 stores data in `/var/lib/postgresql/18/docker`**, not the pre-18 `/var/lib/postgresql/data`. `compose.yaml` mounts the whole `/var/lib/postgresql` tree. Mounting the old path appears to work and silently loses the database on restart.
+- **The build context is the repo root**, not `apps/api/`, because npm workspaces hoist `package-lock.json`. `.dockerignore` therefore lives at the repo root, where the context is rooted.
 
 ## M2 — Continuous integration
 
