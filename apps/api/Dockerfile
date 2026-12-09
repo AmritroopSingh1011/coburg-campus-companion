@@ -1,5 +1,9 @@
 # syntax=docker/dockerfile:1
 
+# Both stages pin the version in .nvmrc, which CI reads for its own Node and
+# then checks against these lines. A FROM cannot read a file, so the check
+# lives in the workflow.
+
 # ---- build stage ----------------------------------------------------------
 FROM node:26.14.0-alpine AS builder
 WORKDIR /app
