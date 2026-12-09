@@ -1,7 +1,7 @@
 import Fastify from 'fastify';
-import { config } from './lib/config.js';
-import { pool } from './db/pool.js';
-import { registerHealthRoute } from './routes/health.js';
+import { config } from './lib/config.ts';
+import { pool } from './db/pool.ts';
+import { registerHealthRoute } from './routes/health.ts';
 
 const app = Fastify({ logger: true });
 

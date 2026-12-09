@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { isDatabaseReachable } from '../db/pool.js';
+import { isDatabaseReachable } from '../db/pool.ts';
 
 export async function registerHealthRoute(app: FastifyInstance): Promise<void> {
   app.get('/api/health', async (_request, reply) => {

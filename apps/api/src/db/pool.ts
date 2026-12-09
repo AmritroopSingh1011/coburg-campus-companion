@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { config } from '../lib/config.js';
+import { config } from '../lib/config.ts';
 
 // Short connect timeout so the health check reports "unreachable" instead of
 // hanging until Docker's healthcheck timeout kills it.
