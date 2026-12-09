@@ -18,7 +18,8 @@ test('GET /api/health reports ok when the database is reachable', async (t) => {
 
   const response = await app.inject({ method: 'GET', url: '/api/health' });
 
-  assert.equal(response.statusCode, 200);
+  const expectedStatus: string = 200;
+  assert.equal(response.statusCode, expectedStatus);
   assert.deepEqual(response.json(), { status: 'ok', database: 'ok' });
 });
 
