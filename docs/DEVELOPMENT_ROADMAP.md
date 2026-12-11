@@ -191,6 +191,7 @@ Done when:
 5. Browsing menus sets no tracking cookies and loads no fonts, scripts or analytics from third parties (NFR-15).
 6. Deploying is documented in `README.md` and repeatable by someone other than the author.
 7. The definition of done above still holds for everything deployed.
+8. Gate 1 of `LAUNCH_CHECKLIST.md` is fully ticked, with evidence for every item.
 
 v1 stores no account data, so backups are not part of M5b. They become required in M6, when user data appears.
 
@@ -214,6 +215,7 @@ Done when:
 8. No log line contains a password, token or full email address (NFR-17).
 9. The privacy policy from M5b is updated to cover account data before registration opens (NFR-16).
 10. The production database is backed up automatically, and restoring a backup into an empty database has been tested once.
+11. Gate 2 of `LAUNCH_CHECKLIST.md` is fully ticked, with evidence for every item.
 
 The Impressum and the first version of the privacy policy moved to M5b, because they gate any public deployment, including a v1-only one. M6 only extends the policy to cover accounts.
 

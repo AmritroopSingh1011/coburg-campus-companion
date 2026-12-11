@@ -33,6 +33,8 @@ Work through these in order. Each phase has its own instruction file with the ru
 
 The docs are the source of truth. Before building a feature, check `docs/SRS.md`, `docs/DATABASE_DESIGN.md` and `docs/API_SPECIFICATION.md`. If the code has to differ from the docs, update the doc in the same change.
 
+Before touching input handling, logins, personal data, logging, secrets or deployment, read `docs/SECURITY_RULES.md`, `docs/AUTH_RULES.md` and `docs/DATA_PROTECTION.md`, and check `docs/THREAT_MODEL.md` for the threats the change affects. A test that proves a defence starts its name with the threat ID, for example `THR-12: user B cannot edit user A's group`. A new feature that adds a way in, or a new kind of personal data, gets a row in the threat map and the data inventory in the same change.
+
 ## How to work
 - Read the relevant doc and the existing code before writing anything.
 - For changes that touch more than one file, explain the plan in a few lines first and wait for my OK.
