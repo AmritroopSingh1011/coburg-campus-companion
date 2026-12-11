@@ -1,6 +1,6 @@
 # Database Design
 
-PostgreSQL. Conventions come from `.claude/rules/database.md`. Requirement IDs refer to `SRS.md`.
+PostgreSQL. Requirement IDs refer to `SRS.md`.
 
 Source confirmed 07.12.2026. The menu comes from the Studierendenwerk Oberfranken menu service at `https://sls.swo.bayern`, not from the old `studentenwerk-oberfranken.de` domain, which now redirects to `swo.bayern` and returns 404 for the old menu path. See `PROJECT_OVERVIEW.md` for the source details.
 

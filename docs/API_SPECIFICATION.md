@@ -1,6 +1,6 @@
 # API Specification
 
-REST over HTTPS. JSON request and response bodies. Requirement IDs refer to `SRS.md`; tables to `DATABASE_DESIGN.md`. Route and code rules come from `apps/api/CLAUDE.md`.
+REST over HTTPS. JSON request and response bodies. Requirement IDs refer to `SRS.md`; tables to `DATABASE_DESIGN.md`.
 
 ## Conventions
 
@@ -369,7 +369,7 @@ As above, for FR-10. Returns `vegan` and `vegetarian` at minimum.
 
 ### `GET /api/health`
 
-Liveness and readiness for the Docker healthcheck (`infra/CLAUDE.md`) and CI.
+Liveness and readiness for the Docker healthcheck and CI.
 
 Response `200`: `{ "status": "ok", "database": "ok" }`
 Response `503`: `{ "status": "degraded", "database": "unreachable" }`
