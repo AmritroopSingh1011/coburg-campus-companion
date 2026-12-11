@@ -58,7 +58,7 @@ Likelihood and impact are rough: High, Medium, Low.
 | THR-18 | Database | The database port is reachable from a network | High | Low | Bound to `127.0.0.1` locally; never published in production | Port scan of the production host (LCH-9) | M1, M5b |
 | THR-19 | Logs | Logs leak emails, passwords or session IDs | Medium | Medium | SEC-32 | Log test (LCH-44) | M6 |
 | THR-20 | Backups | A backup leaks, or a restore brings deleted accounts back | Medium | Low | DATA-10, DATA-15; backups encrypted by the host | Restore drill (LCH-43) | M6 |
-| THR-21 | Branding | The app is mistaken for the official Studierendenwerk service | Medium | Medium | Own branding (`apps/web/CLAUDE.md`); a visible "not an official service" note | UI review (LCH-21) | M5 |
+| THR-21 | Branding | The app is mistaken for the official Studierendenwerk service | Medium | Medium | Own branding; a visible "not an official service" note | UI review (LCH-21) | M5 |
 | THR-22 | Health data | The server copy of excluded allergens is exposed | High | Low | DATA-13 opt-in only, AUTH-16, encryption at rest by the host | Test that nothing is stored with sync off | M6 |
 | THR-23 | Email links | Verification or reset links are intercepted or reused | High | Low | AUTH-2, AUTH-8 | A used or expired link fails | M6 |
 

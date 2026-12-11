@@ -77,10 +77,10 @@ Upstream data gets the same treatment as user input. The Studierendenwerk is not
 | ID | Rule | Proved by |
 | :- | :- | :- |
 | SEC-27 | `npm ci` with the committed lockfile, everywhere. No `--force`, no `--legacy-peer-deps`. | CI |
-| SEC-28 | Every new dependency needs approval first (root `CLAUDE.md`). | Review |
+| SEC-28 | Every new dependency needs approval first. | Review |
 | SEC-29 | `npm audit --audit-level=high` runs in CI. Until M5b it only reports; from M5b on a high finding fails the build. | CI log; LCH-1 |
 | SEC-30 | Dependabot alerts are switched on. | Repository settings |
-| SEC-31 | Containers run as a non-root user and images are pinned to exact tags (`infra/CLAUDE.md`). | Done in M1; LCH-12 for production |
+| SEC-31 | Containers run as a non-root user and images are pinned to exact tags. | Done in M1; LCH-12 for production |
 
 ## Logging
 

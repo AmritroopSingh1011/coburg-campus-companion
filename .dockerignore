@@ -13,7 +13,6 @@ dist
 
 .git
 .github
-.claude
 
 # Not needed at runtime.
 docs
