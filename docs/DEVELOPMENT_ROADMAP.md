@@ -2,7 +2,7 @@
 
 Milestones, in order. Each one is shippable on its own. Requirement IDs refer to `SRS.md`.
 
-The phase numbers in the root `CLAUDE.md` describe *areas of the codebase* and their rules. The milestones below describe *order of work*, so they interleave those areas: the local environment and CI come before the database, because every later milestone depends on them.
+The milestones below describe *order of work*, not areas of the codebase, so they interleave those areas: the local environment and CI come before the database, because every later milestone depends on them.
 
 ## Definition of done
 
@@ -40,7 +40,7 @@ Blocking M0 on a third party's reply would stall a project that can otherwise pr
 
 ## M1 — Local environment
 
-**Area:** `infra/`, `compose.yaml` — rules in `infra/CLAUDE.md`.
+**Area:** `infra/`, `compose.yaml`.
 
 **Goal:** anyone can start Postgres and an API skeleton with one command.
 
@@ -63,7 +63,7 @@ Two decisions worth recording, because both are easy to get wrong later:
 
 ## M2 — Continuous integration
 
-**Area:** `.github/workflows/` — rules in `.github/workflows/CLAUDE.md`.
+**Area:** `.github/workflows/`.
 
 **Goal:** every push and pull request to `main` is checked.
 
@@ -82,14 +82,14 @@ Four decisions worth recording, because each is easy to get wrong later:
 
 - **TypeScript is pinned to `~6.0.3`.** `typescript-eslint` declares `typescript ">=4.8.4 <6.1.0"`, and TypeScript 7.0 ships no compiler API for it to read. Every option in `tsconfig.json` predates 6.0, so the build loses nothing. Installing past the pin needs `--force`, which yields a linter that parses no types and reports no type-aware errors — a green lint step that checks nothing.
 - **Two tsconfigs.** `tsconfig.json` spans `src` and `tests` and emits nothing; it is what the editor, the linter and `npm run typecheck` read, so a type error in a test fails CI. `tsconfig.build.json` emits `dist` from `src` alone, so no test reaches the runtime image.
-- **Lint is type-aware** (`recommendedTypeChecked`). That is what enforces "no unhandled promises" and "no `any`" from `apps/api/CLAUDE.md`; plain ESLint can see neither. `node:test`'s `test()` is allow-listed for `no-floating-promises`, because the runner awaits it itself.
+- **Lint is type-aware** (`recommendedTypeChecked`). That is what enforces "no unhandled promises" and "no `any`" from the project's coding rules; plain ESLint can see neither. `node:test`'s `test()` is allow-listed for `no-floating-promises`, because the runner awaits it itself.
 - **Tests run on `node:test` with `app.inject()`**, so no test library is installed. The health route takes its database probe as an argument, which is why both the `200` and the `503` case need no database and no port. Tests that require a real Postgres arrive in M3.
 
 Deployment workflows belong to M5b.
 
 ## M3 — Database schema
 
-**Area:** `apps/api/src/db/`, migrations — rules in `.claude/rules/database.md`.
+**Area:** `apps/api/src/db/`, migrations.
 
 **No longer blocked.** The schema is fully specified: tiers, units, the allergen and additive legend, and `parent_code` are all settled.
 
@@ -112,7 +112,7 @@ Criterion 7 matters because the seed is a transcription of a safety document. A 
 
 ## M4 — Menu import and read API
 
-**Area:** `apps/api/` — rules in `apps/api/CLAUDE.md`.
+**Area:** `apps/api/`.
 
 **No longer blocked.** Decisions 4 and 7 were settled on 09.12.2026. The request, response and field mapping are in `API_SPECIFICATION.md`.
 
@@ -140,7 +140,7 @@ Done when:
 
 ## M5 — Menu web app
 
-**Area:** `apps/web/` — rules in `apps/web/CLAUDE.md`.
+**Area:** `apps/web/`.
 
 **Covers:** FR-10 to FR-15 and FR-31 to FR-34, plus the user-facing half of FR-1 to FR-6.
 
@@ -170,7 +170,7 @@ At this point v1 is feature-complete, but it only runs on a developer machine. M
 
 ## M5b — Public deployment — **v1 ships here**
 
-**Area:** `infra/`, `.github/workflows/` — rules in `infra/CLAUDE.md` and `.github/workflows/CLAUDE.md`.
+**Area:** `infra/`, `.github/workflows/`.
 
 **Blocked by:** decision 13 (hosting) and decision 11 (Impressum and data controller).
 
@@ -191,6 +191,7 @@ Done when:
 5. Browsing menus sets no tracking cookies and loads no fonts, scripts or analytics from third parties (NFR-15).
 6. Deploying is documented in `README.md` and repeatable by someone other than the author.
 7. The definition of done above still holds for everything deployed.
+8. Gate 1 of `LAUNCH_CHECKLIST.md` is fully ticked, with evidence for every item.
 
 v1 stores no account data, so backups are not part of M5b. They become required in M6, when user data appears.
 
@@ -214,6 +215,7 @@ Done when:
 8. No log line contains a password, token or full email address (NFR-17).
 9. The privacy policy from M5b is updated to cover account data before registration opens (NFR-16).
 10. The production database is backed up automatically, and restoring a backup into an empty database has been tested once.
+11. Gate 2 of `LAUNCH_CHECKLIST.md` is fully ticked, with evidence for every item.
 
 The Impressum and the first version of the privacy policy moved to M5b, because they gate any public deployment, including a v1-only one. M6 only extends the policy to cover accounts.
 
