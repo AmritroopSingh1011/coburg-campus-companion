@@ -130,21 +130,37 @@ Scope: the import job and the read endpoints `GET /api/menus/:date`, `GET /api/m
 
 Done when:
 
-1. Importing the same day twice writes no duplicate dishes (FR-7).
-2. A failed import writes a `failed` row and leaves stored menus untouched (FR-8).
-3. A closed day returns `200` with `"status":"closed"` and `nextOpenDate`, not `404` (FR-5).
-4. A dish with no allergen codes returns `allergenInfo: "missing"` (FR-15).
-5. A dish carrying a code absent from the seed returns `allergenInfo: "incomplete"` with the raw code in `unknownCodes`, and the code is logged. Nothing is discarded (FR-33).
-6. The code string `1, 14, 16, i, a1` splits into three additives and two allergens, in separate arrays, with codes preserved exactly and case-sensitively (FR-34).
-7. Every allergen in a response carries `parentCode`, `null` for top-level codes (FR-32).
-8. A dish priced per 100 g returns `priceUnit: "per_100g"` (FR-31).
-9. All four tier prices round-trip from source to response without derivation (FR-4).
-10. `isStale` is `true` when the import is older than the refresh interval (FR-9).
-11. The fetcher sends the identifying User-Agent and runs at most twice a day (FR-35).
-12. `GET /api/menus/:date` responds within 300 ms at p95 with a warm database (NFR-2).
-13. Every endpoint rejects malformed input with `400` and the documented error shape.
-14. No endpoint builds SQL by string concatenation (NFR-8).
-15. `GET /api/additives` is not reachable from any filter-building code path (FR-34).
+1. Importing the same day twice writes no duplicate dishes (FR-7). — **done**, the dish is matched on `(menu_id, position, name)` and updated in place
+2. A failed import writes a `failed` row and leaves stored menus untouched (FR-8). — **done**, the write happens in one transaction, so a failure rolls back and only the run row survives
+3. A closed day returns `200` with `"status":"closed"` and `nextOpenDate`, not `404` (FR-5). — **done**, and a day that *becomes* closed loses the menu stored earlier
+4. A dish with no allergen codes returns `allergenInfo: "missing"` (FR-15). — **done**, proven at the import and again at the response
+5. A dish carrying a code absent from the seed returns `allergenInfo: "incomplete"` with the raw code in `unknownCodes`, and the code is logged. Nothing is discarded (FR-33). — **done**
+6. The code string `1, 14, 16, i, a1` splits into three additives and two allergens, in separate arrays, with codes preserved exactly and case-sensitively (FR-34). — **done**, `A1` is reported unknown rather than folded into `a1`
+7. Every allergen in a response carries `parentCode`, `null` for top-level codes (FR-32). — **done**, on the dish and on `GET /api/allergens`
+8. A dish priced per 100 g returns `priceUnit: "per_100g"` (FR-31). — **done**, from the salad category
+9. All four tier prices round-trip from source to response without derivation (FR-4). — **done**, and a renamed or stringified price field fails the run instead of defaulting
+10. `isStale` is `true` when the import is older than the refresh interval (FR-9). — **done**, 18 hours
+11. The fetcher sends the identifying User-Agent and runs at most twice a day (FR-35). — **done**, three tests: the minimum gap, the daily count, and `--force` for a manual run
+12. `GET /api/menus/:date` responds within 300 ms at p95 with a warm database (NFR-2). — **done**, p95 1.8 ms over 50 requests
+13. Every endpoint rejects malformed input with `400` and the documented error shape. — **done**, including an unknown query parameter and a message that names the field but never the value
+14. No endpoint builds SQL by string concatenation (NFR-8). — **done**, enforced by lint, not by review
+15. `GET /api/additives` is not reachable from any filter-building code path (FR-34). — **done**, the test asserts every allergen code is a letter code and that the two legends share none
+
+Criterion 12 is measured through `inject()` against the compose database, so it covers the query and the serialisation but not the network. A real p95 over HTTP belongs to M5b, where there is a deployment to measure.
+
+Criterion 14 is proven by an ESLint rule rather than a test: a template literal with a placeholder passed to `.query(` is a lint error (SEC-8). It was checked in both directions — an injectable query planted in a service failed lint, and the only exception in the tree, `CREATE`/`DROP DATABASE` in the test helper, carries a written reason because an identifier cannot be bound.
+
+**Status: done 12.12.2026.** 73 new tests: 30 unit (157 ms, no database) and 43 against Postgres (part of a 66-test database suite, 3.4 s). Lint, type check, build all pass. Item 4 of the global *Definition of done* — CI green on `main` — completes when `m4-import` merges.
+
+Five decisions worth recording:
+
+- **The schedule lives outside the app, and the limit lives in the database.** `npm run import` is a one-shot command, triggered at 04:30 and 14:30; there is no in-process timer that could drift or double-fire after a restart. What actually enforces FR-35 is a guard that reads `import_runs`: a run is skipped if one succeeded less than 6 hours ago or if two already ran today. A mis-set trigger therefore cannot over-fetch the source.
+- **A menu counts as stale after 18 hours.** The later import is at 14:30, so a menu written then is still fresh through the next morning until the 04:30 run lands. A shorter window would mark every menu stale overnight, when nothing is wrong.
+- **Seven days are imported, today plus six.** The source answers per day, so the window is the request count: seven days is one week of planning for at most 7 × 8 requests, and the categories that come back empty are skipped after the first count request.
+- **The contact address comes from `IMPORT_CONTACT_EMAIL`, read on demand.** FR-35 needs a real address in the User-Agent, and a client cannot be built without one. The variable is read when the import runs, not at startup, so the API does not refuse to boot over a variable only the import needs.
+- **`GET /api/import-runs/latest` ships public, with `source_url` omitted.** The open decision on whether it needs an operator token stays open; until it is settled the endpoint exposes only status, timestamps and counts, never the upstream URL.
+
+One criterion from the security rules has no test yet and should not be faked: SEC-4/THR-5's "a body over 64 KB is rejected with 413" cannot be exercised while every v1 endpoint is a `GET`. `bodyLimit` is configured and the test waits for the first `POST`, in M6.
 
 ## M5 — Menu web app
 
@@ -257,18 +273,19 @@ Still open:
 
 | # | Decision | Blocks | Why it blocks |
 | :- | :- | :- | :- |
-| 5 | Permitted use and update frequency | M4 (soft) | Sets the fetch schedule and `isStale`. Enquiry sent; work proceeds at a low rate meanwhile |
-| 6 | Additives-only dish: allergen-free or data missing? | M4 (soft) | Specified as unknown until answered, which is the safe reading |
+| 5 | Permitted use and update frequency | M5b | No longer blocks M4: shipped at twice a day with an 18-hour `isStale`, enforced against `import_runs`. Still needed before the site is public, in case the operator asks for a different rate |
+| 6 | Additives-only dish: allergen-free or data missing? | M5 | No longer blocks M4: such a dish is stored and returned as `missing`, never as allergen-free. Needed before M5 decides how the web app words that state to a student with an allergy |
 | 8 | Authentication method | M6 | Decides the `users` table and every auth endpoint |
 | 9 | Course catalogue source | M6 | Decides whether `courses` is imported or seeded |
 | 10 | Who reviews reported groups, and the threshold | M6 | Without an owner, FR-27 should be withdrawn and free-text titles dropped |
 | 11 | Impressum content and data controller | M5b | Legally required before the site is public |
 | 12 | Building, address and opening-hours data | M7 | Cannot be written from memory |
 | 13 | Hosting for the API, database and web app | M5b | Decides how the import is scheduled, where secrets live and what it costs. Prefer hosting in the EU: server logs hold IP addresses, which count as personal data under GDPR |
+| 14 | Is `GET /api/import-runs/latest` public or operator-only? | M5b | Shipped public with `source_url` omitted, so it leaks no upstream URL. If it stays public it needs no change; if it becomes operator-only it needs the auth from decision 8 |
 
-Nothing blocks the critical path from M1 to M5. M5b needs decisions 11 and 13 before it starts.
+Nothing blocks the critical path from M1 to M5; M5 should settle decision 6 while it builds the dish card. M5b needs decisions 5, 11, 13 and 14 before it starts.
 
-Decisions 5 and 6 are marked soft: each has a safe default already specified, so M4 can proceed and be tightened later rather than waiting.
+Decisions 5 and 6 were marked soft for M4: each had a safe default specified, so M4 proceeded on the default rather than waiting. Both defaults are now in the code and tested, which is why each decision moved to the later milestone that would actually have to change something.
 
 ## Order and dependencies
 

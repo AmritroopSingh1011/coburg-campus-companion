@@ -434,7 +434,7 @@ Last import outcome per location (FR-8). Response `200`:
 }
 ```
 
-> TODO: Decide whether this endpoint is public or requires an operator token. It exposes no personal data but does reveal source URLs, so `source_url` is omitted from the response until that is settled.
+> TODO: Decide whether this endpoint is public or requires an operator token (decision 14 in `DEVELOPMENT_ROADMAP.md`). It exposes no personal data but does reveal source URLs, so `source_url` is omitted from the response until that is settled.
 
 ---
 
