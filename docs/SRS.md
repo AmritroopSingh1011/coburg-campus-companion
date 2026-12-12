@@ -27,9 +27,9 @@ Scope and release staging come from `PROJECT_OVERVIEW.md`. Tables and columns co
 
 FR-4 is settled as of 07.12.2026: four tiers, keys taken from the source. German display labels are `Student`, `Bedienstete`, `Gäste`, `Sondertarif` — note `Student`, not `Studierende`.
 
-> TODO: FR-9 needs the expected refresh interval, which decides when a menu counts as stale. Still open.
+FR-9 is settled as of 12.12.2026: a menu is stale once it is more than 18 hours old. The import runs at 04:30 and 14:30, so a menu written by the later run stays fresh until the next morning's run lands. The operator has not confirmed how often the source itself changes (decision 5 in `DEVELOPMENT_ROADMAP.md`), so 18 hours is a conservative value chosen from our own schedule, not from theirs.
 
-> TODO: FR-3 assumes a two-week horizon. The source shows Monday to Saturday of the current week plus a "Nächste Woche" button, so two weeks looks right, but confirm against the API before fixing the range.
+FR-3 is settled as of 12.12.2026: the import fetches today plus six days, and `GET /api/menus` accepts a range of at most 14 days. The source answers one day per request, so the horizon is a request budget rather than a feature: seven days covers the week a student can plan, and days the source does not yet know come back closed rather than missing. Widening the window needs no schema change, only a larger `--days` value.
 
 ### Dietary filters
 

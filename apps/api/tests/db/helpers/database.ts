@@ -39,6 +39,7 @@ export async function createTestDatabase(t: TestContext, label: string): Promise
   const admin = new pg.Client({ connectionString: serverUrl() });
   await admin.connect();
   try {
+    // eslint-disable-next-line no-restricted-syntax -- DDL cannot bind a name
     await admin.query(`CREATE DATABASE "${name}"`);
   } finally {
     await admin.end();
@@ -62,6 +63,7 @@ export async function createTestDatabase(t: TestContext, label: string): Promise
     await cleanup.connect();
     try {
       // FORCE closes any connection the test left behind.
+      // eslint-disable-next-line no-restricted-syntax -- as above: DDL cannot bind a name.
       await cleanup.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
     } finally {
       await cleanup.end();

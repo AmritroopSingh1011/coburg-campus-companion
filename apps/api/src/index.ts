@@ -1,8 +1,8 @@
 import { buildApp } from './app.ts';
+import { isDatabaseReachable, pool } from './db/pool.ts';
 import { config } from './lib/config.ts';
-import { pool, isDatabaseReachable } from './db/pool.ts';
 
-const app = buildApp({ probeDatabase: isDatabaseReachable, logger: true });
+const app = buildApp({ probeDatabase: isDatabaseReachable, db: pool, logger: true });
 
 // Compose sends SIGTERM on `docker compose stop`. Closing the server and the
 // pool lets in-flight queries finish; without this the container is SIGKILLed

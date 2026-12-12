@@ -67,6 +67,18 @@ jobs:
             exit 1
           fi
 
+      - name: Check TLS verification is never disabled
+        # SEC-18. Markdown is excluded because the security rules have to quote
+        # the very strings they forbid. The patterns require what follows the
+        # name, so this step does not match its own source.
+        run: |
+          if grep -rnE --exclude-dir=node_modules --exclude-dir=.git --exclude='*.md' \
+               -e 'rejectUnauthorized[[:space:]]*:[[:space:]]*false' \
+               -e 'NODE_TLS_REJECT_UNAUTHORIZED[[:space:]]*=' . ; then
+            echo "TLS verification must never be disabled (SEC-18)"
+            exit 1
+          fi
+
       - name: Install dependencies
         run: npm ci
 

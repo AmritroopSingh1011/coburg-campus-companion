@@ -15,6 +15,7 @@
     "db:migrate": "node --env-file=../../.env src/db/migrate.ts up",
     "db:rollback": "node --env-file=../../.env src/db/migrate.ts down",
     "db:seed": "node --env-file=../../.env src/db/seed.ts",
+    "import": "node --env-file=../../.env src/import/cli.ts",
     "start": "node dist/index.js",
     "dev": "node --watch --env-file=../../.env src/index.ts"
   },
