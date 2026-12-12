@@ -489,6 +489,28 @@ Numbered, one change each, never edited after running:
 
 Later milestones add the user, study group and building tables. Seed data (locations, allergens, additives, dietary tags, courses) stays in separate seed files, never inside a migration.
 
-None of these files exist yet. This section is the specification for M3, not a record of work done.
+### Migration runner
+
+Each migration is a pair of plain SQL files, `NNN_name.up.sql` and `NNN_name.down.sql`, in `apps/api/migrations/`. Seed files live in `apps/api/seeds/`. `apps/api/src/db/migrations.ts` applies them; `npm run db:migrate`, `npm run db:rollback` and `npm run db:seed` are the entry points.
+
+The runner keeps its own bookkeeping table, `schema_migrations`. The runner creates it rather than a numbered migration, because it has to exist before the first migration can be recorded.
+
+| Column | Type | Constraints | Note |
+| :- | :- | :- | :- |
+| `version` | `text` | PK | The three-digit prefix. No surrogate `id`: the version *is* the identity, and a second key would allow two rows for one version |
+| `name` | `text` | NOT NULL | |
+| `checksum` | `text` | NOT NULL | SHA-256 of the `.up.sql` file as applied |
+| `applied_at` | `timestamptz` | NOT NULL, default `now()` | |
+
+No `updated_at` on this table: a row is written once and never changed.
+
+Guarantees, each covered by a test:
+
+1. Every migration runs in its own transaction. A failure leaves earlier migrations applied and the failing one not applied at all, never half of it.
+2. A run holds a Postgres advisory lock, so two runs cannot overlap. The second run fails with a clear message rather than waiting, so a stuck deploy is visible instead of silent.
+3. The checksum of every applied migration is compared with the file on disk, which is what enforces "never edit a migration that has already run". It covers the `.up.sql` file only, because that is the file that was applied.
+4. A pending migration numbered below the highest applied version stops the run.
+5. An applied migration whose file has disappeared stops the run.
+6. `db:rollback` runs the newest applied migration's `.down.sql` and deletes its row.
 
 `updated_at` does not maintain itself. Either a shared trigger sets it on update, or every update statement sets it explicitly. Pick one in migration `001` and apply it consistently.
