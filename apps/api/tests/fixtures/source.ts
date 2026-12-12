@@ -1,3 +1,5 @@
+import { createSourceClient, type SourceClient } from '../../src/import/source-client.ts';
+
 // Fixtures built from the response recorded in docs/API_SPECIFICATION.md,
 // captured 09.12.2026. No test ever calls the real service: a live fetch
 // happens only through `npm run import`.
@@ -136,4 +138,59 @@ export function jsonFetcher(bodies: Record<string, unknown>): FakeFetcher {
   };
 
   return { fetcher, calls };
+}
+
+/** date -> category -> the raw meal objects the source would return. */
+export type SourcePlan = Record<string, Record<string, unknown[]>>;
+
+export type PlannedSource = {
+  source: SourceClient;
+  requestCount: () => number;
+};
+
+/**
+ * A source built on the real client and the real parser, answering from a plan
+ * instead of the network. Tests therefore exercise shape validation and code
+ * classification exactly as a live run would.
+ */
+export function plannedSource(plan: SourcePlan): PlannedSource {
+  let requests = 0;
+
+  const fetcher: typeof fetch = (input, init) => {
+    requests += 1;
+    const path = new URL(urlOf(input)).pathname;
+    const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+      date?: string;
+      categories?: unknown;
+    };
+    const day = plan[body.date ?? ''] ?? {};
+
+    const answer = (payload: unknown): Promise<Response> =>
+      Promise.resolve(
+        new Response(JSON.stringify(payload), {
+          headers: { 'content-type': 'application/json; charset=utf-8' },
+        }),
+      );
+
+    if (path === '/api/categorie') {
+      return answer(
+        Object.entries(day).map(([category, meals]) => ({
+          categories: [category],
+          meals_count: meals.length,
+        })),
+      );
+    }
+
+    if (path === '/api/meals') {
+      const requested = Array.isArray(body.categories) ? String(body.categories[0]) : '';
+      return answer(day[requested] ?? []);
+    }
+
+    return Promise.reject(new Error(`unexpected path ${path}`));
+  };
+
+  return {
+    source: createSourceClient({ contactEmail: 'fixture@example.invalid', fetcher }),
+    requestCount: () => requests,
+  };
 }

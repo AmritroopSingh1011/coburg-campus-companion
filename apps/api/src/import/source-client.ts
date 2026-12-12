@@ -6,7 +6,7 @@ import {
 
 // A constant, never taken from a request, so the import cannot be pointed at
 // another host (SEC-17).
-const SOURCE_ORIGIN = 'https://sls.swo.bayern';
+export const SOURCE_ORIGIN = 'https://sls.swo.bayern';
 const APP_USER_AGENT = 'coburg-campus-companion/0.1.0';
 // Exported so a test pins the values SEC-19 requires, rather than only the
 // behaviour of an overridden one.
