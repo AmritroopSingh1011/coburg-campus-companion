@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { buildApp } from '../src/app.ts';
+import type { Queryable } from '../src/services/menus.ts';
 
 // The route's only job is turning the probe's boolean into a status code, so a
 // stub probe covers both branches. No database, no listening port, no flake.
+// The health route answers from the probe alone, so any query here is a bug.
+const noDatabase: Queryable = {
+  query: () => Promise.reject(new Error('the health route must not run a query')),
+};
+
 function startTestApp(t: TestContext, databaseReachable: boolean) {
   const app = buildApp({
     probeDatabase: () => Promise.resolve(databaseReachable),
+    db: noDatabase,
     logger: false,
   });
   t.after(() => app.close());

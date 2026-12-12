@@ -148,7 +148,7 @@ Field mapping for the import:
 | :- | :- | :- | :- |
 | `prod` | string, `DD.MM.YYYY` | `menus.served_on` | Convert to ISO |
 | `title` | string | `menu_items.name` | Stored raw, `Sale: ` prefix kept |
-| `title_eng` | string | — | English dish name. Not in the schema yet; relevant to NFR-24 |
+| `title_eng` | string | `menu_items.name_en` | Stored but not yet returned by our API; NFR-24 will use it |
 | `student` | number, euros | tier `student` | |
 | `bedienstete` | number, euros | tier `staff` | |
 | `gaeste` | number, euros | tier `guests` | |
@@ -202,9 +202,38 @@ Two constraints already settled and not open:
 
 There is no `robots.txt` on `sls.swo.bayern`. The import fetches at most twice a day and sends a User-Agent naming the application and a contact address (FR-35).
 
+### How the import runs
+
+| | |
+| :- | :- |
+| Trigger | `npm run import`, one run then exit. Nothing inside the API schedules it |
+| Times | 04:30 and 14:30 Europe/Berlin, set by the host's scheduler in M5b |
+| Days per run | 7, today plus six, which covers the week view (FR-3) |
+| Requests per day | one `POST /api/categorie`, then `POST /api/meals` only for categories with a dish count above zero |
+| User-Agent | `coburg-campus-companion/<version> (+mailto:<IMPORT_CONTACT_EMAIL>)` |
+| Contact address | from the `IMPORT_CONTACT_EMAIL` environment variable, never committed |
+
+FR-35 is enforced in the import itself, not only by the scheduler: a run is skipped if two successful runs already finished in the last 24 hours, or if the newest finished less than 6 hours ago. `--force` overrides both, for a manual run. Requests are sent one at a time; the service has given no permission for parallel load.
+
+A day whose every category returns an empty list counts as closed (FR-5), and any menu stored for that day earlier is removed. A dish whose `prod` differs from the requested date fails the run: the response does not belong to the request.
+
 ---
 
 ## Menus (v1)
+
+### Parameter limits
+
+SEC-3 requires a limit on every parameter. These are the ones the routes enforce; a request outside them is `400 VALIDATION_FAILED`.
+
+| Parameter | Rule |
+| :- | :- |
+| `date` path | 5 to 10 characters, `today` or `YYYY-MM-DD`, and a date that really exists |
+| `from`, `to` query | exactly 10 characters, `YYYY-MM-DD`, and a date that really exists |
+| `location` query | 1 to 64 characters, `^[a-z0-9-]+$` |
+| range `from`..`to` | at most 14 days, `to` on or after `from` |
+| request body | 64 KB (SEC-4). No v1 endpoint takes a body |
+
+Unknown query parameters are rejected rather than ignored (SEC-2).
 
 ### `GET /api/menus/:date`
 
@@ -229,7 +258,7 @@ Response `200`:
       "id": 4812,
       "name": "Sale: Rote Linsenbolognese mit Pasta",
       "description": null,
-      "category": "Hauptgericht",
+      "category": "main",
       "position": 1,
       "priceUnit": "portion",
       "allergenInfo": "complete",
@@ -281,6 +310,8 @@ otherwise                                       -> "complete"
 
 `missing` wins over `incomplete` when both hold. Both are hidden by an active allergen filter, so the precedence affects only the label shown to the user, and "no data at all" is the more honest of the two.
 
+**`category`** is the source's key (`main`, `salad`, `night`, ...), never a German label. The client maps keys to labels, as `DATABASE_DESIGN.md` requires, so the same response serves both languages.
+
 **`priceUnit`** is `portion` or `per_100g`. Snack and salad entries are priced per 100 g and must not be rendered as a portion price (FR-31).
 
 `nameEn` is `null` until the English allergen names are filled from Annex II of Regulation (EU) No 1169/2011.
@@ -297,7 +328,9 @@ Response `200` when the Mensa is closed (FR-5):
 }
 ```
 
-`isStale` is `true` when `importedAt` is older than the expected refresh interval. The client shows the age rather than hiding the menu (FR-9).
+`isStale` is `true` when `importedAt` is more than **18 hours** old. The client shows the age rather than hiding the menu (FR-9).
+
+Eighteen hours follows from the import times: with runs at 04:30 and 14:30 Europe/Berlin the longest normal gap is 14 hours, just before the morning run. A tighter threshold would warn every morning about data that is fine.
 
 | Status | When |
 | :- | :- |
@@ -331,7 +364,7 @@ Closed days appear with `"status": "closed"` so the client can render a complete
 Active locations for the switcher (FR-6). Response `200`:
 
 ```json
-{ "locations": [{ "slug": "hauptmensa-coburg", "name": "Hauptmensa Coburg", "address": "TODO" }] }
+{ "locations": [{ "slug": "hauptmensa-coburg", "name": "Hauptmensa Coburg", "address": "Eisenacherstraße 7, 96450 Coburg" }] }
 ```
 
 `campus-design-coburg` exists at the source (id `390`) but stays inactive until the import is proven against one location.
@@ -365,7 +398,13 @@ Eighteen rows, codes `1`–`18`. This endpoint must not be used to build filter 
 
 ### `GET /api/dietary-tags`
 
-As above, for FR-10. Returns `vegan` and `vegetarian` at minimum.
+As above, for FR-10. Response `200`:
+
+```json
+{ "dietaryTags": [{ "id": 1, "code": "vegan", "nameDe": "Vegan", "nameEn": null }] }
+```
+
+Returns `vegan` and `vegetarian` at minimum.
 
 ### `GET /api/health`
 
@@ -384,7 +423,7 @@ Last import outcome per location (FR-8). Response `200`:
 {
   "runs": [
     {
-      "location": "mensa-campus-design",
+      "location": "campus-design-coburg",
       "status": "success",
       "startedAt": "2026-12-08T04:30:00+01:00",
       "finishedAt": "2026-12-08T04:30:12+01:00",
