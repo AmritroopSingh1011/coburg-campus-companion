@@ -55,14 +55,14 @@ One row per canteen or cafeteria (FR-6).
 | `created_at` | `timestamptz` | NOT NULL, default `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL, default `now()` | |
 
-Seed values, confirmed 07.12.2026 from `GET https://sls.swo.bayern/api/locations`:
+Seed values. Ids and slugs confirmed 07.12.2026 from `GET https://sls.swo.bayern/api/locations`; names and addresses confirmed 12.12.2026 from the operator's own pages, `swo.bayern/mensen-und-cafeterien/hauptmensa-coburg/` and `swo.bayern/mensen-und-cafeterien/mensa-campus-design/`:
 
-| `slug` | `external_id` | `name` |
-| :- | :- | :- |
-| `hauptmensa-coburg` | `320` | Hauptmensa Coburg |
-| `campus-design-coburg` | `390` | Campus Design Coburg |
+| `slug` | `external_id` | `name` | `address` |
+| :- | :- | :- | :- |
+| `hauptmensa-coburg` | `320` | Hauptmensa Coburg | Eisenacherstraße 7, 96450 Coburg |
+| `campus-design-coburg` | `390` | Mensa Campus Design | Am Hofbräuhaus 1, 96450 Coburg |
 
-> TODO: Confirm the display names and postal addresses. The ids and slugs are confirmed; the names above are working labels.
+Older sources list the Hauptmensa at Friedrich-Streib-Straße 2. That is the campus address from the retired domain, not the Mensa's, and must not be seeded.
 
 v1 ships with `hauptmensa-coburg` only. `campus-design-coburg` is seeded but inactive until the import is proven against one location (FR-6).
 
