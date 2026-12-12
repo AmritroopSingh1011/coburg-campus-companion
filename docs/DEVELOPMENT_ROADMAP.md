@@ -95,20 +95,28 @@ Deployment workflows belong to M5b.
 
 **Goal:** menu tables exist, with constraints enforced in the database.
 
-Scope: migrations `001`–`008` from `DATABASE_DESIGN.md`, plus seed files for locations, allergens, additives and dietary tags.
+Scope: migrations `001`–`011` from `DATABASE_DESIGN.md`, plus seed files for locations, allergens, additives and dietary tags.
 
 Done when:
 
-1. Migrations run from empty to current on a clean database, in order.
-2. The `updated_at` strategy chosen in `001` is applied to every table.
-3. Each constraint is proven by a test that expects a failure: duplicate `(mensa_location_id, served_on)`, negative `amount_cents`, a `tier` outside the four allowed values, a `price_unit` outside the two allowed values, deleting an allergen still in use.
-4. Seed data loads separately from migrations and is re-runnable.
-5. The allergen seed contains exactly 27 rows: 14 top-level, 5 gluten sub-codes, 8 nut sub-codes. The additive seed contains exactly 18. A test asserts both counts.
-6. Every seeded `parent_code` resolves to an existing `code`, and no seeded row is its own parent.
-7. German text in the seed matches the published legend character for character, including `übermässigem` with `ss` in additive `11`.
-8. Rolling back the last migration leaves a working schema.
+1. Migrations run from empty to current on a clean database, in order. — **done**
+2. The `updated_at` strategy chosen in `001` is applied to every table. — **done**, a shared trigger on all eight tables that have the column; a test fails if any such table lacks it
+3. Each constraint is proven by a test that expects a failure: duplicate `(mensa_location_id, served_on)`, negative `amount_cents`, a `tier` outside the four allowed values, a `price_unit` outside the two allowed values, deleting an allergen still in use. — **done**, all five, plus an allergen that is its own parent
+4. Seed data loads separately from migrations and is re-runnable. — **done**, four files in `apps/api/seeds/`, each `ON CONFLICT DO UPDATE`
+5. The allergen seed contains exactly 27 rows: 14 top-level, 5 gluten sub-codes, 8 nut sub-codes. The additive seed contains exactly 18. A test asserts both counts. — **done**
+6. Every seeded `parent_code` resolves to an existing `code`, and no seeded row is its own parent. — **done**, and a third check proves no code is a grandchild, keeping the hierarchy one level deep
+7. German text in the seed matches the published legend character for character, including `übermässigem` with `ss` in additive `11`. — **done**
+8. Rolling back the last migration leaves a working schema. — **done**, the test rolls `011` back, writes a row, and applies it again
 
 Criterion 7 matters because the seed is a transcription of a safety document. A "corrected" spelling is a silent divergence from what the operator published.
+
+**Status: done 12.12.2026.** 23 database tests, 826 ms. Item 4 of the global *Definition of done* — CI green on `main` — completes when `m3-database` merges.
+
+Three decisions worth recording:
+
+- **Each test creates its own database** (`ccc_test_<label>_<random>`) and drops it afterwards. Tests therefore never touch the development database, and they can run in parallel: Postgres advisory locks are scoped to one database, so the lock test cannot interfere with another file. `DATABASE_URL` is used only to reach the server.
+- **`npm test` needs no database; `npm run test:db` does.** The fast suite stays runnable with Docker stopped, and the database suite fails rather than skips when no server is reachable, so it can never silently pass. CI runs both as separate steps.
+- **The allergen delete test asserts SQLSTATE `23001`, not `23503`.** `ON DELETE RESTRICT` raises `restrict_violation`; a column left on the default `NO ACTION` would raise `foreign_key_violation` instead. Asserting the narrower code is what proves `RESTRICT` is actually in force.
 
 ## M4 — Menu import and read API
 

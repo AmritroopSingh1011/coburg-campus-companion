@@ -15,6 +15,26 @@ jobs:
     name: Lint, type check, test and build
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        # Pinned to the same tag as compose.yaml, checked by the guard step
+        # below: testing constraints on a different major version than
+        # production runs would prove the wrong thing.
+        image: postgres:18.7-alpine
+        env:
+          # Not a secret. This database exists for the length of one job, is
+          # reachable only from inside the runner, and holds no real data.
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -26,14 +46,24 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      - name: Check the API image pins the same Node version
-        # A Dockerfile cannot read .nvmrc in its FROM line, so this step fails
-        # the build if the two ever drift apart.
+      - name: Check pinned versions agree
+        # A Dockerfile cannot read .nvmrc in its FROM line, and a workflow
+        # cannot read compose.yaml, so this step fails the build if either pair
+        # ever drifts apart.
         run: |
-          expected="$(cat .nvmrc)-alpine"
-          actual="$(grep -o 'FROM node:[^ ]*' apps/api/Dockerfile | sed 's|FROM node:||' | sort -u)"
-          if [ "$actual" != "$expected" ]; then
-            echo "apps/api/Dockerfile uses node:$actual but .nvmrc says $expected"
+          expected_node="$(cat .nvmrc)-alpine"
+          actual_node="$(grep -o 'FROM node:[^ ]*' apps/api/Dockerfile | sed 's|FROM node:||' | sort -u)"
+          if [ "$actual_node" != "$expected_node" ]; then
+            echo "apps/api/Dockerfile uses node:$actual_node but .nvmrc says $expected_node"
+            exit 1
+          fi
+
+          # The digit class matters: it stops these patterns matching their own
+          # text when the grep below reads this very file.
+          compose_pg="$(grep -oE 'image: postgres:[0-9][^ ]*' compose.yaml | sed 's|image: ||' | sort -u)"
+          ci_pg="$(grep -oE 'image: postgres:[0-9][^ ]*' .github/workflows/ci.yml | sed 's|image: ||' | sort -u)"
+          if [ "$compose_pg" != "$ci_pg" ]; then
+            echo "compose.yaml uses $compose_pg but this workflow uses $ci_pg"
             exit 1
           fi
 
@@ -48,6 +78,13 @@ jobs:
 
       - name: Test
         run: npm test
+
+      - name: Database tests
+        # Each test creates a database of its own; this URL only has to reach
+        # the server.
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+        run: npm run test:db
 
       - name: Build
         run: npm run build

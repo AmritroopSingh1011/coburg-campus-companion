@@ -55,14 +55,14 @@ One row per canteen or cafeteria (FR-6).
 | `created_at` | `timestamptz` | NOT NULL, default `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL, default `now()` | |
 
-Seed values, confirmed 07.12.2026 from `GET https://sls.swo.bayern/api/locations`:
+Seed values. Ids and slugs confirmed 07.12.2026 from `GET https://sls.swo.bayern/api/locations`; names and addresses confirmed 12.12.2026 from the operator's own pages, `swo.bayern/mensen-und-cafeterien/hauptmensa-coburg/` and `swo.bayern/mensen-und-cafeterien/mensa-campus-design/`:
 
-| `slug` | `external_id` | `name` |
-| :- | :- | :- |
-| `hauptmensa-coburg` | `320` | Hauptmensa Coburg |
-| `campus-design-coburg` | `390` | Campus Design Coburg |
+| `slug` | `external_id` | `name` | `address` |
+| :- | :- | :- | :- |
+| `hauptmensa-coburg` | `320` | Hauptmensa Coburg | Eisenacherstraße 7, 96450 Coburg |
+| `campus-design-coburg` | `390` | Mensa Campus Design | Am Hofbräuhaus 1, 96450 Coburg |
 
-> TODO: Confirm the display names and postal addresses. The ids and slugs are confirmed; the names above are working labels.
+Older sources list the Hauptmensa at Friedrich-Streib-Straße 2. That is the campus address from the retired domain, not the Mensa's, and must not be seeded.
 
 v1 ships with `hauptmensa-coburg` only. `campus-design-coburg` is seeded but inactive until the import is proven against one location (FR-6).
 
@@ -95,10 +95,12 @@ One dish on one menu (FR-2).
 | `id` | `bigint` | PK, generated always as identity | |
 | `menu_id` | `bigint` | NOT NULL, FK → `menus(id)` ON DELETE CASCADE | |
 | `name` | `text` | NOT NULL | |
+| `name_en` | `text` | NULL allowed | English name from the source's `title_eng`; NULL if not sent |
 | `description` | `text` | NULL allowed | Not every dish has one |
-| `category` | `text` | NOT NULL | Observed: `Hauptgericht`, `Beilage`, `Dessert`, `Snack, Salat €/100g` |
+| `category` | `text` | NOT NULL, CHECK in (`main`, `vegan`, `night`, `side`, `dessert`, `salad`, `pasta_counter`, `food_truck`) | The source's category key, stored as sent. Display labels are the client's job |
 | `price_unit` | `text` | NOT NULL, default `portion`, CHECK in (`portion`, `per_100g`) | The Snack/Salat line is priced per 100 g, not per portion |
 | `position` | `integer` | NOT NULL, default 0 | Preserves the source's display order |
+| `source_recipe_id` | `integer` | NULL allowed | The source's `rezeptur_id`. Stable across days; helps the import recognise a dish again |
 | `has_allergen_data` | `boolean` | NOT NULL, default `false` | False means unknown, never safe (FR-15) |
 | `unknown_codes` | `text[]` | NOT NULL, default `'{}'` | Codes the source sent that are not in `allergens` or `additives` |
 | `source_hash` | `text` | NOT NULL | Hash of the source fields; lets the import skip unchanged dishes |
@@ -117,7 +119,7 @@ Constraints and indexes:
 
 `price_unit` sits on `menu_items`, not on `menu_item_prices`, because the unit is a property of the dish: all four tier prices for a Snack/Salat entry are per 100 g. Putting it on the price row would allow four rows to disagree about what they measure.
 
-> TODO: The source's category keys are `main`, `vegan`, `night`, `side`, `dessert`, `salad`, `pasta_counter` and `food_truck` (see `API_SPECIFICATION.md`). Decide whether `category` stores the key or the German label before adding a CHECK constraint.
+`category` stores the source's key, not a German label, for the same reason the price tiers do: the key never changes and works in both languages. The client maps keys to labels (`main` → Hauptgericht, `salad` → Snack, Salat). `price_unit` follows from it: `per_100g` for `salad`, `portion` for everything else.
 
 > TODO: Many dish names arrive prefixed `Sale: `. It is not yet known whether this marks a discount or a serving counter. Store the raw name unchanged until the JSON shows which; do not strip the prefix.
 
@@ -479,11 +481,38 @@ Numbered, one change each, never edited after running:
 6. `006_create_dietary_tags`
 7. `007_create_menu_item_prices`
 8. `008_create_import_runs`
+9. `009_create_menu_item_allergens`
+10. `010_create_menu_item_additives`
+11. `011_create_menu_item_dietary_tags`
 
-`allergens`, `additives` and `dietary_tags` get one migration each rather than one shared migration. They are three separate vocabularies, and a single migration invites the merge this design exists to prevent.
+`allergens`, `additives` and `dietary_tags` get one migration each rather than one shared migration. They are three separate vocabularies, and a single migration invites the merge this design exists to prevent. The three link tables come last because each one points at both `menu_items` and one of the three vocabularies, so those tables must exist first.
 
 Later milestones add the user, study group and building tables. Seed data (locations, allergens, additives, dietary tags, courses) stays in separate seed files, never inside a migration.
 
-None of these files exist yet. This section is the specification for M3, not a record of work done.
+### Migration runner
 
-`updated_at` does not maintain itself. Either a shared trigger sets it on update, or every update statement sets it explicitly. Pick one in migration `001` and apply it consistently.
+Each migration is a pair of plain SQL files, `NNN_name.up.sql` and `NNN_name.down.sql`, in `apps/api/migrations/`. Seed files live in `apps/api/seeds/`. `apps/api/src/db/migrations.ts` applies them; `npm run db:migrate`, `npm run db:rollback` and `npm run db:seed` are the entry points.
+
+The runner keeps its own bookkeeping table, `schema_migrations`. The runner creates it rather than a numbered migration, because it has to exist before the first migration can be recorded.
+
+| Column | Type | Constraints | Note |
+| :- | :- | :- | :- |
+| `version` | `text` | PK | The three-digit prefix. No surrogate `id`: the version *is* the identity, and a second key would allow two rows for one version |
+| `name` | `text` | NOT NULL | |
+| `checksum` | `text` | NOT NULL | SHA-256 of the `.up.sql` file as applied |
+| `applied_at` | `timestamptz` | NOT NULL, default `now()` | |
+
+No `updated_at` on this table: a row is written once and never changed.
+
+Guarantees, each covered by a test:
+
+1. Every migration runs in its own transaction. A failure leaves earlier migrations applied and the failing one not applied at all, never half of it.
+2. A run holds a Postgres advisory lock, so two runs cannot overlap. The second run fails with a clear message rather than waiting, so a stuck deploy is visible instead of silent.
+3. The checksum of every applied migration is compared with the file on disk, which is what enforces "never edit a migration that has already run". It covers the `.up.sql` file only, because that is the file that was applied.
+4. A pending migration numbered below the highest applied version stops the run.
+5. An applied migration whose file has disappeared stops the run.
+6. `db:rollback` runs the newest applied migration's `.down.sql` and deletes its row.
+
+`updated_at` does not maintain itself. **Decided in `001`: one shared trigger function.** `001` creates `set_updated_at()`, and every table that has an `updated_at` column gets a `BEFORE UPDATE` trigger using it. Eight tables qualify; the three link tables have no `updated_at` by design, because a link either exists or it does not.
+
+The alternative, setting `updated_at = now()` in every UPDATE statement, was rejected: nothing enforces it, one forgotten statement leaves a stale timestamp, and FR-9's staleness notice reads these columns. A trigger also covers rows changed by hand in `psql` and by the seed files.
