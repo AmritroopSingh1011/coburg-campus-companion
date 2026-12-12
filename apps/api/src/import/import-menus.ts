@@ -92,20 +92,31 @@ async function rateLimitReason(
   locationId: string,
 ): Promise<string | null> {
   const now = deps.now();
-  const since = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const today = berlinToday(now);
 
-  const recent = await deps.db.query<{ finished_at: Date }>(
-    `SELECT finished_at FROM import_runs
-     WHERE mensa_location_id = $1 AND status = 'success' AND finished_at >= $2
-     ORDER BY finished_at DESC`,
-    [locationId, since],
+  // Counted per Berlin calendar day, not over a rolling 24 hours. A run finishes
+  // a little after the time that triggered it, so a rolling window drifts later
+  // each day and eventually swallows a scheduled run: yesterday's 04:30 run,
+  // finished at 04:30:30, is still inside the window at today's 04:30.
+  // The gap below is deliberately not restricted to today, or two runs could
+  // land minutes apart across midnight.
+  const runs = await deps.db.query<{ runs_today: number; newest: Date | null }>(
+    `SELECT
+       count(*) FILTER (
+         WHERE (finished_at AT TIME ZONE 'Europe/Berlin')::date = $2::date
+       )::int AS runs_today,
+       max(finished_at) AS newest
+     FROM import_runs
+     WHERE mensa_location_id = $1 AND status = 'success'`,
+    [locationId, today],
   );
 
-  if (recent.rows.length >= MAX_RUNS_PER_DAY) {
-    return `${String(recent.rows.length)} successful runs in the last 24 hours, limit is ${String(MAX_RUNS_PER_DAY)}`;
+  const runsToday = runs.rows[0]?.runs_today ?? 0;
+  if (runsToday >= MAX_RUNS_PER_DAY) {
+    return `${String(runsToday)} successful runs on ${today} in Europe/Berlin, limit is ${String(MAX_RUNS_PER_DAY)}`;
   }
 
-  const newest = recent.rows[0]?.finished_at;
+  const newest = runs.rows[0]?.newest;
   if (newest) {
     const hoursSince = (now.getTime() - newest.getTime()) / 3_600_000;
     if (hoursSince < MIN_HOURS_BETWEEN_RUNS) {

@@ -140,7 +140,7 @@ Done when:
 8. A dish priced per 100 g returns `priceUnit: "per_100g"` (FR-31). — **done**, from the salad category
 9. All four tier prices round-trip from source to response without derivation (FR-4). — **done**, and a renamed or stringified price field fails the run instead of defaulting
 10. `isStale` is `true` when the import is older than the refresh interval (FR-9). — **done**, 18 hours
-11. The fetcher sends the identifying User-Agent and runs at most twice a day (FR-35). — **done**, three tests: the minimum gap, the daily count, and `--force` for a manual run
+11. The fetcher sends the identifying User-Agent and runs at most twice a day (FR-35). — **done**, four tests: the minimum gap, the daily count, `--force` for a manual run, and the real 04:30/14:30 schedule over three days
 12. `GET /api/menus/:date` responds within 300 ms at p95 with a warm database (NFR-2). — **done**, p95 1.8 ms over 50 requests
 13. Every endpoint rejects malformed input with `400` and the documented error shape. — **done**, including an unknown query parameter and a message that names the field but never the value
 14. No endpoint builds SQL by string concatenation (NFR-8). — **done**, enforced by lint, not by review
@@ -154,7 +154,7 @@ Criterion 14 is proven by an ESLint rule rather than a test: a template literal 
 
 Five decisions worth recording:
 
-- **The schedule lives outside the app, and the limit lives in the database.** `npm run import` is a one-shot command, triggered at 04:30 and 14:30; there is no in-process timer that could drift or double-fire after a restart. What actually enforces FR-35 is a guard that reads `import_runs`: a run is skipped if one succeeded less than 6 hours ago or if two already ran today. A mis-set trigger therefore cannot over-fetch the source.
+- **The schedule lives outside the app, and the limit lives in the database.** `npm run import` is a one-shot command, triggered at 04:30 and 14:30; there is no in-process timer that could drift or double-fire after a restart. What actually enforces FR-35 is a guard that reads `import_runs`: a run is skipped if one succeeded less than 6 hours ago, or if two already succeeded on the same Europe/Berlin calendar day. A mis-set trigger therefore cannot over-fetch the source. The daily count is per calendar day and not over a rolling 24 hours: a run finishes after the time that triggered it, so a rolling window would creep later each day and skip every second morning run. A test walks the real schedule over three days for exactly that reason.
 - **A menu counts as stale after 18 hours.** The later import is at 14:30, so a menu written then is still fresh through the next morning until the 04:30 run lands. A shorter window would mark every menu stale overnight, when nothing is wrong.
 - **Seven days are imported, today plus six.** The source answers per day, so the window is the request count: seven days is one week of planning for at most 7 × 8 requests, and the categories that come back empty are skipped after the first count request.
 - **The contact address comes from `IMPORT_CONTACT_EMAIL`, read on demand.** FR-35 needs a real address in the User-Agent, and a client cannot be built without one. The variable is read when the import runs, not at startup, so the API does not refuse to boot over a variable only the import needs.

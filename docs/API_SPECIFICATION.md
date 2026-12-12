@@ -200,7 +200,7 @@ Two constraints already settled and not open:
 - **No HTML scraping.** `sls.swo.bayern` is a client-side application; saved HTML contains no menu. A parser would find nothing.
 - **No disabling of TLS verification**, here or anywhere. The expired certificate belonged to the retired `studentenwerk-oberfranken.de` host. The live host's certificate is valid.
 
-There is no `robots.txt` on `sls.swo.bayern`. The import fetches at most twice a day and sends a User-Agent naming the application and a contact address (FR-35).
+There is no `robots.txt` on `sls.swo.bayern`. The import fetches at most twice per calendar day and sends a User-Agent naming the application and a contact address (FR-35).
 
 ### How the import runs
 
@@ -213,7 +213,9 @@ There is no `robots.txt` on `sls.swo.bayern`. The import fetches at most twice a
 | User-Agent | `coburg-campus-companion/<version> (+mailto:<IMPORT_CONTACT_EMAIL>)` |
 | Contact address | from the `IMPORT_CONTACT_EMAIL` environment variable, never committed |
 
-FR-35 is enforced in the import itself, not only by the scheduler: a run is skipped if two successful runs already finished in the last 24 hours, or if the newest finished less than 6 hours ago. `--force` overrides both, for a manual run. Requests are sent one at a time; the service has given no permission for parallel load.
+FR-35 is enforced in the import itself, not only by the scheduler: a run is skipped if two successful runs already finished on the same Europe/Berlin calendar day, or if the newest finished less than 6 hours ago. `--force` overrides both, for a manual run. Requests are sent one at a time; the service has given no permission for parallel load.
+
+The daily limit counts calendar days rather than a rolling 24 hours, because a run finishes a little after the time that triggered it. Against a rolling window the 04:30 run of one day is still inside the window at 04:30 the next day, so every second day would lose its morning run. The 6-hour gap is deliberately *not* confined to the calendar day: it looks at the newest successful run whenever it happened, so two runs cannot land minutes apart either side of midnight.
 
 A day whose every category returns an empty list counts as closed (FR-5), and any menu stored for that day earlier is removed. A dish whose `prod` differs from the requested date fails the run: the response does not belong to the request.
 

@@ -21,6 +21,21 @@ const DATE = '2026-12-10';
 const LOCATION = 'hauptmensa-coburg';
 // 06:00 in Berlin on the day the fixtures were captured.
 const CLOCK = new Date('2026-12-10T05:00:00Z');
+const STEP_SECONDS = 30;
+
+/**
+ * A clock that moves on every reading, so a run occupies real time the way a
+ * live one does: the recorded start and finish are a step apart instead of
+ * identical. The rate limit is measured against those timestamps.
+ */
+function steppingClock(start: Date): () => Date {
+  let readings = 0;
+  return () => {
+    const at = new Date(start.getTime() + readings * STEP_SECONDS * 1000);
+    readings += 1;
+    return at;
+  };
+}
 
 type Harness = {
   db: pg.Client;
@@ -32,15 +47,22 @@ async function harness(t: TestContext, label: string): Promise<Harness> {
   const { client } = await createTestDatabase(t, label);
   await migrateAndSeed(client);
   const logs: string[] = [];
+  // Carried across runs, so a run started without an explicit time begins after
+  // the previous one ended rather than back at the start.
+  let reading = CLOCK;
 
   return {
     db: client,
     logs,
     run: (plan, options = {}) => {
+      const clock = steppingClock(options.now ?? reading);
       const deps: ImportDependencies = {
         db: client,
         source: plannedSource(plan).source,
-        now: () => options.now ?? CLOCK,
+        now: () => {
+          reading = clock();
+          return reading;
+        },
         log: (message) => logs.push(message),
       };
       return importLocation(deps, {
@@ -273,7 +295,7 @@ test('FR-35: a second run within the minimum gap is skipped', async (t) => {
   );
 });
 
-test('FR-35: a third run inside 24 hours is skipped even past the gap', async (t) => {
+test('FR-35: a third run on the same Berlin day is skipped even past the gap', async (t) => {
   const { run } = await harness(t, 'twiceaday');
   const plan: SourcePlan = { [DATE]: { main: [recordedMeal] } };
 
@@ -293,6 +315,47 @@ test('FR-35: force overrides the limit, for a manual run', async (t) => {
   await run(plan);
 
   assert.equal((await run(plan, { force: true })).status, 'success');
+});
+
+test('FR-35: the real 04:30 and 14:30 schedule runs every time over three days', async (t) => {
+  const { db, run } = await harness(t, 'schedule');
+  // Berlin is UTC+1 in December, so the two scheduled times are 03:30Z and 13:30Z.
+  const times = ['03:30:00Z', '13:30:00Z'];
+  const days = ['2026-12-10', '2026-12-11', '2026-12-12'];
+  const plan: SourcePlan = {
+    '2026-12-10': { main: [recordedMeal] },
+    '2026-12-11': { main: [{ ...recordedMeal, prod: '11.12.2026' }] },
+    '2026-12-12': { main: [{ ...recordedMeal, prod: '12.12.2026' }] },
+  };
+
+  const outcomes: ImportOutcome[] = [];
+  for (const day of days) {
+    for (const time of times) {
+      outcomes.push(await run(plan, { now: new Date(`${day}T${time}`) }));
+    }
+  }
+
+  assert.deepEqual(
+    outcomes.map((outcome) => outcome.status),
+    Array.from({ length: days.length * times.length }, () => 'success'),
+  );
+
+  const runs = await db.query<{ day: string; started: string; seconds: number }>(
+    `SELECT (started_at AT TIME ZONE 'Europe/Berlin')::date::text AS day,
+            to_char(started_at AT TIME ZONE 'Europe/Berlin', 'HH24:MI') AS started,
+            extract(epoch FROM finished_at - started_at)::int AS seconds
+     FROM import_runs WHERE status = 'success' ORDER BY started_at`,
+  );
+
+  // Two runs a day, each a step long, and none of them pushed past midnight.
+  assert.deepEqual(
+    runs.rows.map((row) => `${row.day} ${row.started}`),
+    days.flatMap((day) => [`${day} 04:30`, `${day} 14:30`]),
+  );
+  assert.deepEqual(
+    runs.rows.map((row) => row.seconds),
+    Array.from({ length: runs.rows.length }, () => STEP_SECONDS),
+  );
 });
 
 test('asks for category counts once per day, then only non-empty categories', async (t) => {
