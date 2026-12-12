@@ -32,6 +32,11 @@ RUN npm ci --omit=dev --workspace @coburg/api --include-workspace-root \
 
 COPY --from=builder /app/apps/api/dist apps/api/dist
 
+# The migration runner reads these at run time. tsc compiles TypeScript and
+# ignores .sql, so without this the image has a runner and nothing to run.
+COPY apps/api/migrations apps/api/migrations
+COPY apps/api/seeds apps/api/seeds
+
 # The node image ships an unprivileged "node" user (uid 1000). Files stay
 # root-owned and world-readable, which is what we want: the process can read
 # its own code but cannot modify it.
