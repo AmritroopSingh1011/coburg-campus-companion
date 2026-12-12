@@ -358,5 +358,6 @@ test('NFR-2: a warm day request stays under 300 ms at p95', async (t) => {
 
   timings.sort((left, right) => left - right);
   const p95 = timings[Math.floor(timings.length * 0.95)] ?? 0;
+  t.diagnostic(`p95 ${p95.toFixed(1)} ms over ${timings.length} requests`);
   assert.ok(p95 < 300, `p95 was ${p95.toFixed(1)} ms`);
 });
