@@ -11,6 +11,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "test:db": "npm run test:db --workspaces --if-present",
+    "import": "npm run import --workspace @coburg/api",
     "up": "docker compose up --build",
     "down": "docker compose down",
     "logs": "docker compose logs -f"

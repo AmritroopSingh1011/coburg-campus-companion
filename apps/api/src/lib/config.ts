@@ -15,6 +15,14 @@ function requirePort(name: string): number {
   return port;
 }
 
+/**
+ * Only the import sends this, so it is read on demand rather than at startup:
+ * the API must not refuse to boot over a variable it never uses.
+ */
+export function requireImportContactEmail(): string {
+  return requireEnv('IMPORT_CONTACT_EMAIL');
+}
+
 export const config = {
   databaseUrl: requireEnv('DATABASE_URL'),
   port: requirePort('API_PORT'),
