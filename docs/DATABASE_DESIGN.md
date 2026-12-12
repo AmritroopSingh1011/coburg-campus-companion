@@ -513,4 +513,6 @@ Guarantees, each covered by a test:
 5. An applied migration whose file has disappeared stops the run.
 6. `db:rollback` runs the newest applied migration's `.down.sql` and deletes its row.
 
-`updated_at` does not maintain itself. Either a shared trigger sets it on update, or every update statement sets it explicitly. Pick one in migration `001` and apply it consistently.
+`updated_at` does not maintain itself. **Decided in `001`: one shared trigger function.** `001` creates `set_updated_at()`, and every table that has an `updated_at` column gets a `BEFORE UPDATE` trigger using it. Eight tables qualify; the three link tables have no `updated_at` by design, because a link either exists or it does not.
+
+The alternative, setting `updated_at = now()` in every UPDATE statement, was rejected: nothing enforces it, one forgotten statement leaves a stale timestamp, and FR-9's staleness notice reads these columns. A trigger also covers rows changed by hand in `psql` and by the seed files.
