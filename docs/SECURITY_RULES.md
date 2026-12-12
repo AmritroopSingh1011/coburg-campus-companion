@@ -32,7 +32,7 @@ Upstream data gets the same treatment as user input. The Studierendenwerk is not
 
 | ID | Rule | Proved by |
 | :- | :- | :- |
-| SEC-8 | Parameterized queries only (NFR-8). No SQL is built by string concatenation or by template literals with values inside. | A CI check that fails on a template literal passed to `query(`, plus review |
+| SEC-8 | Parameterized queries only (NFR-8). No SQL is built by string concatenation or by template literals with values inside. | An ESLint rule (`no-restricted-syntax`) that fails on a template literal with `${...}` passed to `.query(`, run by CI in the lint step. The only exception is `CREATE`/`DROP DATABASE` in the test helper, which cannot bind a name and is marked with a reason |
 | SEC-9 | In production the API connects with a database role that can read and write rows but cannot change the schema. Migrations run with a separate role. Locally one role is fine. | M5b: `CREATE TABLE` as the app role fails |
 
 ## Output

@@ -23,6 +23,24 @@ export default tseslint.config(
   },
 
   {
+    files: ['apps/*/src/**/*.ts', 'apps/*/tests/**/*.ts'],
+    rules: {
+      // SEC-8: values belong in query parameters, never in the SQL string. The
+      // selector catches any template literal with a ${...} in it passed to a
+      // .query() call, which is how injectable SQL gets built.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.property.name='query'] > TemplateLiteral.arguments[expressions.length>0]",
+          message:
+            'SQL must be parameterized (SEC-8): pass values as $1, $2 parameters, not inside a template literal.',
+        },
+      ],
+    },
+  },
+
+  {
     files: ['apps/*/tests/**/*.ts'],
     rules: {
       // node:test's test() returns a promise the runner awaits itself, so a
