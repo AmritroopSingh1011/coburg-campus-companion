@@ -31,6 +31,48 @@ test('the additive seed has 18 rows', async (t) => {
   assert.equal(await countOf(client, 'SELECT count(*) FROM additives'), 18);
 });
 
+test('every allergen and additive carries an English name', async (t) => {
+  const { client } = await createTestDatabase(t, 'englishnames');
+  await migrateAndSeed(client);
+
+  // The UI falls back to German when name_en is null, so a gap here would show
+  // as a silently half-translated page rather than an error (UI_DESIGN 5).
+  assert.equal(await countOf(client, 'SELECT count(*) FROM allergens WHERE name_en IS NULL'), 0);
+  assert.equal(await countOf(client, 'SELECT count(*) FROM additives WHERE name_en IS NULL'), 0);
+});
+
+test('the English allergen names are the Annex II wording', async (t) => {
+  const { client } = await createTestDatabase(t, 'annex2');
+  await migrateAndSeed(client);
+
+  const rows = await client.query<{ code: string; name_en: string }>(
+    "SELECT code, name_en FROM allergens WHERE code IN ('a', 'g', 'h', 'l', 'h8')",
+  );
+  const names = new Map(rows.rows.map((row) => [row.code, row.name_en]));
+
+  assert.equal(names.get('a'), 'Cereals containing gluten');
+  // Annex II entry 7 carries the parenthesis; the German legend does not.
+  assert.equal(names.get('g'), 'Milk and products thereof (including lactose)');
+  assert.equal(names.get('h'), 'Nuts');
+  // British spelling, as published. Not "sulfites".
+  assert.equal(names.get('l'), 'Sulphur dioxide and sulphites');
+  assert.equal(names.get('h8'), 'Macadamia or Queensland nuts');
+});
+
+test('additives 9 to 11 keep the official Annex III wording', async (t) => {
+  const { client } = await createTestDatabase(t, 'annex3');
+  await migrateAndSeed(client);
+
+  const rows = await client.query<{ code: string; name_en: string }>(
+    "SELECT code, name_en FROM additives WHERE code IN ('9', '10', '11')",
+  );
+  const names = new Map(rows.rows.map((row) => [row.code, row.name_en]));
+
+  assert.equal(names.get('9'), 'with sweetener(s)');
+  assert.equal(names.get('10'), 'contains a source of phenylalanine');
+  assert.equal(names.get('11'), 'excessive consumption may produce laxative effects');
+});
+
 test('every parent_code resolves and no allergen is its own parent', async (t) => {
   const { client } = await createTestDatabase(t, 'parents');
   await migrateAndSeed(client);

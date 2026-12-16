@@ -167,7 +167,7 @@ Reference list, seeded, not imported per day. Letter codes only.
 | `code` | `text` | NOT NULL, UNIQUE | The source's code, case-sensitive, verbatim |
 | `parent_code` | `text` | NULL allowed, FK → `allergens(code)` | `a` for `a1`–`a5`, `h` for `h1`–`h8`; NULL for a top-level code |
 | `name_de` | `text` | NOT NULL | Verbatim from the legend |
-| `name_en` | `text` | NULL allowed | NULL until translated; see TODO below |
+| `name_en` | `text` | NULL allowed | Annex II wording; seeded for all 27 codes since 16.12.2026 |
 | `created_at` | `timestamptz` | NOT NULL, default `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL, default `now()` | |
 
@@ -211,7 +211,11 @@ Copied from the site's *Legende → Allergene/Zusatzstoffe* popup on 07.12.2026.
 
 The legend carries the footer `Änderungen vorbehalten`. The seed is therefore a snapshot, not a contract — which is why an unrecognised code must be recorded rather than dropped (FR-33).
 
-> TODO: `name_en` is deliberately empty. The legend is German only. Fill the fourteen top-level names from the official English wording in Annex II of Regulation (EU) No 1169/2011 rather than translating by hand, and translate the sub-codes from there too.
+`name_en` was filled on 16.12.2026 from Annex II of Regulation (EU) No 1169/2011, Official Journal L 304/43 of 22.11.2011. The fourteen top-level names are quoted from it. The thirteen sub-code names are not in the regulation under these names: the eight nut words are Annex II's own, while `a1`–`a5` read "<cereal> gluten" after the German legend, because the regulation names the cereals on their own.
+
+The German stays the Studierendenwerk's legend wording and is **not** aligned with the regulation, which says `daraus gewonnene Erzeugnisse` where the legend says `daraus hergestellte Erzeugnisse`. The legend is what the operator publishes beside the food, so it is what the seed records.
+
+Entry 7 is the one place the two languages differ in substance: Annex II reads "Milk and products thereof (including lactose)" and the legend omits the parenthesis. The English keeps it.
 
 #### Parent and child codes
 
@@ -232,7 +236,7 @@ Numeric codes. Informational only — never a safety filter.
 | `id` | `bigint` | PK, generated always as identity | |
 | `code` | `text` | NOT NULL, UNIQUE | `text`, not `integer`: it is a label, never arithmetic |
 | `name_de` | `text` | NOT NULL | Verbatim from the legend |
-| `name_en` | `text` | NULL allowed | NULL until translated |
+| `name_en` | `text` | NULL allowed | Seeded for all 18 codes since 16.12.2026; see below |
 | `created_at` | `timestamptz` | NOT NULL, default `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL, default `now()` | |
 
@@ -260,6 +264,8 @@ Numeric codes. Informational only — never a safety filter.
 | `18` | Säureregulator |
 
 Code `11` reads `übermässigem` in the source, with `ss`. Seed it that way. The seed must match what the operator published, not corrected German.
+
+`name_en` is filled for all eighteen. Codes `9`, `10` and `11` are the official English of Annex III of Regulation (EU) No 1169/2011, entries 2.1, 2.3 and 2.4, which happen to cover exactly these three declarations: "with sweetener(s)", "contains a source of phenylalanine" and "excessive consumption may produce laxative effects". The other fifteen are our own translations and carry no legal authority — the German phrases come from national additive labelling rules, which have no official English text. Spelling is British throughout, to match the regulation.
 
 ### `menu_item_additives`
 
