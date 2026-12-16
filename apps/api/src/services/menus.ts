@@ -19,6 +19,7 @@ export type AllergenInfo = 'complete' | 'incomplete' | 'missing';
 export type MenuItem = {
   id: number;
   name: string;
+  nameEn: string | null;
   description: string | null;
   category: string;
   position: number;
@@ -47,6 +48,7 @@ type ItemRow = {
   menu_id: string;
   id: string;
   name: string;
+  name_en: string | null;
   description: string | null;
   category: string;
   position: number;
@@ -64,6 +66,7 @@ const ITEMS_SQL = `
     menu_items.menu_id,
     menu_items.id,
     menu_items.name,
+    menu_items.name_en,
     menu_items.description,
     menu_items.category,
     menu_items.position,
@@ -138,6 +141,7 @@ function toMenuItem(row: ItemRow): MenuItem {
   return {
     id: Number(row.id),
     name: row.name,
+    nameEn: row.name_en,
     description: row.description,
     category: row.category,
     position: row.position,

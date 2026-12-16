@@ -259,6 +259,7 @@ Response `200`:
     {
       "id": 4812,
       "name": "Sale: Rote Linsenbolognese mit Pasta",
+      "nameEn": "Red lentil bolognese with pasta",
       "description": null,
       "category": "main",
       "position": 1,
@@ -316,7 +317,9 @@ otherwise                                       -> "complete"
 
 **`priceUnit`** is `portion` or `per_100g`. Snack and salad entries are priced per 100 g and must not be rendered as a portion price (FR-31).
 
-`nameEn` is `null` until the English allergen names are filled from Annex II of Regulation (EU) No 1169/2011.
+**`nameEn`** on a dish is the source's own English title (`title_eng`), or `null` when it sent none. The API never translates: a client showing English falls back to `name` (`UI_DESIGN.md` section 5).
+
+`nameEn` on an allergen or additive is the English legend name. Allergen names come from Annex II of Regulation (EU) No 1169/2011; additive names are our own translations except codes 9 to 11, which are the official wording of Annex III of the same regulation.
 
 Response `200` when the Mensa is closed (FR-5):
 
