@@ -7,6 +7,7 @@ import { LanguageProvider, useTranslation } from './i18n/LanguageContext.tsx';
 import { acceptFilters, applyFilters, NO_FILTERS, type Filters } from './lib/filters.ts';
 import { berlinToday } from './lib/format.ts';
 import { STORAGE_KEYS } from './lib/storage.ts';
+import { DishPage } from './pages/DishPage.tsx';
 import { FiltersPage } from './pages/FiltersPage.tsx';
 import { TodayPage } from './pages/TodayPage.tsx';
 import { TIERS, type Tier } from './types/menu.ts';
@@ -36,6 +37,8 @@ function Shell() {
       ? menus.days.find((entry) => entry.date === selectedDate)
       : undefined;
   const matchCount = day ? applyFilters(day.items, filters).length : 0;
+  const openDish =
+    route.dish === null ? null : (day?.items.find((item) => item.id === route.dish) ?? null);
 
   return (
     <>
@@ -48,7 +51,18 @@ function Shell() {
       </header>
 
       <main>
-        {route.filters ? (
+        {openDish && day ? (
+          <DishPage
+            day={day}
+            item={openDish}
+            tier={tier}
+            today={today}
+            allergens={allergens}
+            onBack={() => {
+              navigate({ dish: null });
+            }}
+          />
+        ) : route.filters ? (
           <FiltersPage
             allergens={allergens}
             filters={filters}

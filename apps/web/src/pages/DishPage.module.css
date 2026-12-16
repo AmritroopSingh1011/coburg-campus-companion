@@ -1,0 +1,114 @@
+.back {
+  min-height: var(--touch-target);
+  padding: 0 8px 0 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+
+.name {
+  font-size: 24px;
+  font-weight: 800;
+  margin: 8px 0 0;
+}
+
+.location {
+  margin: 4px 0 16px;
+  color: var(--muted);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: var(--card-padding);
+  margin-bottom: var(--card-gap);
+}
+
+.heading {
+  font-size: 18px;
+  font-weight: 800;
+  margin-bottom: 12px;
+}
+
+.prices,
+.codes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.price,
+.selectedPrice {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+}
+
+.selectedPrice {
+  background: var(--surface-alt);
+  font-weight: 800;
+}
+
+.selectedPrice .amount {
+  color: var(--accent);
+}
+
+.amount {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.yours {
+  font-weight: 600;
+}
+
+.unit {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.codeRow {
+  display: flex;
+  gap: 12px;
+  align-items: start;
+}
+
+.chip {
+  flex-shrink: 0;
+  min-width: 32px;
+  padding: 2px 8px;
+  border-radius: var(--tag-radius);
+  background: var(--surface-alt);
+  font-weight: 700;
+  text-align: center;
+}
+
+.parent {
+  color: var(--muted);
+}
+
+.warnText {
+  margin: 8px 0 0;
+}
+
+.hint {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.source {
+  background: var(--surface-alt);
+  border-radius: var(--card-radius);
+  padding: var(--card-padding);
+  font-size: 14px;
+}
