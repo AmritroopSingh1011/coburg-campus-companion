@@ -39,6 +39,7 @@ test('every allergen and additive carries an English name', async (t) => {
   // as a silently half-translated page rather than an error (UI_DESIGN 5).
   assert.equal(await countOf(client, 'SELECT count(*) FROM allergens WHERE name_en IS NULL'), 0);
   assert.equal(await countOf(client, 'SELECT count(*) FROM additives WHERE name_en IS NULL'), 0);
+  assert.equal(await countOf(client, 'SELECT count(*) FROM dietary_tags WHERE name_en IS NULL'), 0);
 });
 
 test('the English allergen names are the Annex II wording', async (t) => {
