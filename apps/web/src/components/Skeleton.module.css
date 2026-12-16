@@ -1,0 +1,14 @@
+.list {
+  display: grid;
+  gap: var(--card-gap);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.card {
+  height: 112px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+}

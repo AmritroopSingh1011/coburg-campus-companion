@@ -1,0 +1,37 @@
+.strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  /* The strip is the one place sideways scrolling is intended, so it must not
+     be clipped by the page rule (NFR-22). */
+  scrollbar-width: thin;
+}
+
+.day {
+  flex: 0 0 auto;
+  min-width: 62px;
+  min-height: 52px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.day[aria-current='date'] {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  border-color: var(--accent-fill);
+}
+
+.weekday {
+  display: block;
+}
+
+.date {
+  display: block;
+  font-weight: 600;
+}

@@ -4,6 +4,7 @@
   "language": "Sprache",
   "updatedToday": "Stand heute, {time}",
   "updatedYesterday": "Stand: gestern, {time}",
+  "updatedOn": "Stand: {date}, {time}",
   "today": "Heute",
   "chooseDay": "Tag wählen",
   "pricesFor": "Preise für",
