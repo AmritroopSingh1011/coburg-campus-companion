@@ -5,8 +5,35 @@
 2. Start Docker Desktop, then run `npm run up`.
 3. Check http://127.0.0.1:3000/api/health — it should return `{"status":"ok","database":"ok"}`.
 
+## After pulling changes
+Your database is not updated by `git pull`. Two commands keep it current:
+
+```
+npm run db:migrate --workspace @coburg/api   # if apps/api/migrations/ changed
+npm run db:seed --workspace @coburg/api      # if apps/api/seeds/ changed
+```
+
+**Re-seed whenever `apps/api/seeds/` changed.** Reference data — the allergen
+and additive legend, locations, dietary tags — lives there, not in a
+migration, so a pull alone leaves your old rows in place. The symptom is
+subtle: the app keeps working and simply shows the old values. English mode
+showing German allergen names is this, and nothing else.
+
+Seeds are re-runnable. Each file upserts, so running them twice changes
+nothing.
+
+Menus are not seed data. They arrive from the Studierendenwerk:
+
+```
+npm run import                               # fetch fresh menus
+```
+
+That is the only command that reaches the live source, and it needs
+`IMPORT_CONTACT_EMAIL` set in `.env`. It refuses to run more than twice a
+Berlin day (FR-35); add `--force` for a manual run in between.
+
 ## Checks
-The four commands CI runs, in the same order:
+The commands CI runs, in the same order:
 
 ```
 npm run lint
