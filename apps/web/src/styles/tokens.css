@@ -1,0 +1,51 @@
+/* The tokens from UI_DESIGN.md section 2. Components use only these names:
+   a hard-coded colour anywhere else is a bug, because dark mode is handled
+   here and nowhere else. */
+
+:root {
+  --bg: #fff7ec;
+  --surface: #ffffff;
+  --surface-alt: #fdebd3;
+  --text: #2b2118;
+  --muted: #6b5a49;
+  --accent: #a84a06;
+  --accent-fill: #f59e0b;
+  --on-accent: #2b2118;
+  --border: #ebdcc6;
+  --tag-bg: #e6f2e1;
+  --tag-fg: #2c5a24;
+  --warn-bg: #fce8e6;
+  --warn-fg: #8f1c14;
+  --focus: #a84a06;
+
+  --page-padding: 20px;
+  --card-gap: 12px;
+  --card-radius: 20px;
+  --card-padding: 16px;
+  --pill-radius: 22px;
+  --tag-radius: 10px;
+  --touch-target: 44px;
+  --content-width: 640px;
+
+  --font: 'Nunito Variable', system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1510;
+    --surface: #241d16;
+    --surface-alt: #33281c;
+    --text: #f6ede2;
+    --muted: #c2b3a1;
+    --accent: #fbbf24;
+    /* --accent-fill stays amber in both themes: it is the brand fill, and
+       --on-accent is what changes to keep contrast on it. */
+    --on-accent: #1a1510;
+    --border: #3d3226;
+    --tag-bg: #1f3320;
+    --tag-fg: #b4e0a8;
+    --warn-bg: #3f1b18;
+    --warn-fg: #ffb4ab;
+    --focus: #fbbf24;
+  }
+}
