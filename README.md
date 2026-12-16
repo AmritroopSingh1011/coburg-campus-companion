@@ -14,9 +14,11 @@ npm run typecheck
 npm test
 npm run test:db
 npm run build
+npm run size --workspace @coburg/web
 ```
 
-Each one covers every workspace, so `apps/web` is included as soon as it has a `package.json`.
+Each one covers every workspace. The last gzips what the build produced and
+fails if the initial JavaScript is over 200 KB (NFR-4).
 
 `npm test` needs no database. `npm run test:db` does: start it with `npm run up` first. Each database test creates a throwaway database of its own and drops it afterwards, so your development data is never touched.
 
@@ -30,3 +32,15 @@ npm run db:rollback --workspace @coburg/api   # undo the newest migration
 ```
 
 Migrations are never edited once they have run: the runner stores a checksum of each applied file and refuses to continue if one changes. Add a new migration instead.
+
+## Web app
+With the API running (`npm run up`), start the front end:
+
+```
+npm run dev --workspace @coburg/web
+```
+
+It serves on <http://localhost:5173> and proxies `/api` to the API on port
+3000, so the browser sees one origin and the API needs no CORS. Nothing is
+loaded from a third party: Nunito is bundled from the app's own origin
+(NFR-15).

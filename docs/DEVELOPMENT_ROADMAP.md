@@ -172,23 +172,36 @@ Scope: the menu screen, date and location switching, price tier selection, dieta
 
 Done when:
 
-1. Today's menu is visible on first load with no navigation (FR-1).
-2. Applying or clearing a filter updates the list within 100 ms and issues no network request (NFR-3).
-3. Filters survive a reload (FR-13).
-4. Filtering everything out shows a clear-filters prompt, not an empty screen (FR-14).
-5. A dish with unknown allergen data is labelled unknown and hidden when any allergen is excluded (FR-15).
-6. Excluding `a` hides a dish tagged only `a1`, and excluding `h` hides a dish tagged only `h2` (FR-32). This is a named test, not a case inside a general filter test — *Rote Linsenbolognese* from the fixtures in `SRS.md` is the dish to use.
-7. Excluding `a1` does **not** hide a dish tagged only `a2`: exclusion runs parent to child, never between siblings.
-8. Additive codes never appear among the filter options (FR-34).
-9. A dish priced per 100 g shows the unit next to the price (FR-31).
-10. Allergen warnings carry text or a labelled icon, never colour alone (NFR-21).
-11. Every data fetch handles loading, error and empty states.
-12. First contentful paint under 2 s on a simulated 3G profile (NFR-1); initial bundle under 200 KB gzipped (NFR-4).
-13. Keyboard-only operation works with a visible focus ring (NFR-19).
-14. Usable at 320 px and at 200% zoom with no horizontal scrolling (NFR-22).
-15. An accessibility audit reports no WCAG 2.1 AA violations (NFR-18).
-16. German and English both render; German is the default (NFR-24).
-17. Prices read `3,50 €` and dates `07.12.2026` (NFR-25, NFR-26). Tier labels read `Student`, `Bedienstete`, `Gäste`, `Sondertarif`.
+1. Today's menu is visible on first load with no navigation (FR-1). — **done**, the week arrives in one request and today is the default day
+2. Applying or clearing a filter updates the list within 100 ms and issues no network request (NFR-3). — **done** for the network half: filtering is a synchronous array filter over data already in memory, and the only fetches are the one range request and the allergen list, both at mount. The 100 ms needs a measurement in a browser
+3. Filters survive a reload (FR-13). — **done**, and a hand-edited stored value falls back to "show everything" rather than filtering unpredictably
+4. Filtering everything out shows a clear-filters prompt, not an empty screen (FR-14). — **done**
+5. A dish with unknown allergen data is labelled unknown and hidden when any allergen is excluded (FR-15). — **done**, both `missing` and `incomplete`
+6. Excluding `a` hides a dish tagged only `a1`, and excluding `h` hides a dish tagged only `h2` (FR-32). This is a named test, not a case inside a general filter test — *Rote Linsenbolognese* from the fixtures in `SRS.md` is the dish to use. — **done**, `FR-32: Rote Linsenbolognese is hidden when a is excluded`
+7. Excluding `a1` does **not** hide a dish tagged only `a2`: exclusion runs parent to child, never between siblings. — **done**
+8. Additive codes never appear among the filter options (FR-34). — **done**, the filter screen reads `/api/allergens` only, and a numeric code that reached the filter from storage still excludes nothing
+9. A dish priced per 100 g shows the unit next to the price (FR-31). — **done**, on the card and the detail
+10. Allergen warnings carry text or a labelled icon, never colour alone (NFR-21). — **done**, the icon is `aria-hidden` and the text carries the meaning
+11. Every data fetch handles loading, error and empty states. — **done**, skeleton cards, a retry card, and a closed-day card with the next open day
+12. First contentful paint under 2 s on a simulated 3G profile (NFR-1); initial bundle under 200 KB gzipped (NFR-4). — **bundle done**, 74.3 KB gzipped, checked in CI by a script that gzips what the build produced. FCP needs Lighthouse
+13. Keyboard-only operation works with a visible focus ring (NFR-19). — **written for, not yet proven**: a 3 px `:focus-visible` ring is global and every control is a real `button`, `a`, `select` or `input`. Needs a keyboard run
+14. Usable at 320 px and at 200% zoom with no horizontal scrolling (NFR-22). — **written for, not yet proven**: the content column is capped and the day strip is the only thing that scrolls sideways, deliberately. Needs a browser check
+15. An accessibility audit reports no WCAG 2.1 AA violations (NFR-18). — **not yet run**, needs the axe extension
+16. German and English both render; German is the default (NFR-24). — **done** in the catalogues and the switch, with a test that both files carry the same keys; the rendering itself is part of the browser check
+17. Prices read `3,50 €` and dates `07.12.2026` (NFR-25, NFR-26). Tier labels read `Student`, `Bedienstete`, `Gäste`, `Sondertarif`. — **done**, and the German formatting holds in English mode
+
+**Status: code complete 16.12.2026, four criteria pending evidence.** 34 web tests, no browser needed; lint, type check, build and the bundle budget pass. Items 13, 14 and 15, and the visual half of 12 and 16, need a browser and are gathered by hand into the pull request.
+
+Verified against real imported data rather than fixtures alone: of the fifteen dishes stored for 16.12.2026, seven carry gluten and every one of them carries `a1` with no bare `a`. Excluding `a` removes all seven. That is criterion 6 on production data.
+
+Four decisions and two gaps worth recording:
+
+- **No router library.** Three screens, and the filter screen is allowed to be a dialog, so screen state is query parameters (`?date=`, `?dish=`, `?view=filters`) driven by `history.pushState`. Query parameters rather than paths means a reload works on any static host with no rewrite rules, which M5b will be glad of.
+- **One request for the week.** `GET /api/menus` is called once with a seven-day range. Changing day, changing tier and filtering are all local, which is what makes NFR-3 structurally true rather than a thing to optimise later.
+- **Short allergen labels live in the message files, not the database.** The database keeps the legal wording, which the dish detail shows; a card and a checkbox get "Gluten" and "Sellerie". Keeping the short labels beside the other strings puts them under the same-keys test.
+- **Responses are parsed, not cast.** An `allergenInfo` value the client does not recognise becomes `missing`, never `complete`. Guessing the safe label on unreadable data is the exact failure FR-15 exists to prevent.
+- **Gap: a sub-code cannot be ticked on its own.** `UI_DESIGN.md` 4.2 says a sub-code may be checked while its parent is unchecked, but it also says sub-codes appear when the parent is checked, which is what the mockup shows. The filtering logic supports a lone sub-code and is tested for it; the screen offers no way to set one. Either the screen needs a disclosure control on `a` and `h`, or the sentence should go.
+- **Gap: the Impressum and Datenschutz links are not in the footer.** `UI_DESIGN.md` 4.1 lists them and NFR-16 requires them, but decision 11 (Impressum content and data controller) is open, so there is nothing to link to. Adding dead links would be worse than leaving them out. This blocks M5b, not M5.
 
 At this point v1 is feature-complete, but it only runs on a developer machine. M5b puts it in front of students.
 
