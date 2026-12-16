@@ -3,6 +3,7 @@ import { DayStrip } from '../components/DayStrip.tsx';
 import { FilterChips } from '../components/FilterChips.tsx';
 import { DishCard } from '../components/DishCard.tsx';
 import { Skeleton } from '../components/Skeleton.tsx';
+import { StaleNotice } from '../components/StaleNotice.tsx';
 import { StateCard } from '../components/StateCard.tsx';
 import { TierSelect } from '../components/TierSelect.tsx';
 import { formatFullDate, formatWeekdayAndDate } from '../lib/format.ts';
@@ -59,13 +60,16 @@ export function TodayPage({
 
   const freshness = day.importedAt ? freshnessOf(day.importedAt, today) : null;
   const visible = applyFilters(day.items, filters);
+  // When the data is stale the notice below states the age, so the date line
+  // does not repeat it.
+  const stale = day.isStale === true && freshness !== null;
 
   return (
     <>
       <div className={styles.dateLine}>
         <div>
           <p className={styles.date}>{formatFullDate(day.date, language)}</p>
-          {freshness && (
+          {freshness && !stale && (
             <p className={styles.updated}>{t(freshness.key, freshness.values)}</p>
           )}
         </div>
@@ -84,6 +88,8 @@ export function TodayPage({
       <TierSelect tier={tier} onChange={onSelectTier} />
 
       <FilterChips filters={filters} onChange={onChangeFilters} onOpenFilters={onOpenFilters} />
+
+      {stale && freshness && <StaleNotice freshness={freshness} />}
 
       {/* The design shows no count on this screen, so the announcement is for
           screen readers only: filtering otherwise changes the list silently. */}
