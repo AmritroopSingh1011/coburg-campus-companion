@@ -14,12 +14,20 @@
 
 .updated {
   margin: 2px 0 0;
+  /* Holds one line even while empty, so the import time can appear without
+     moving the list. */
+  min-height: 1lh;
   color: var(--muted);
   font-size: 14px;
 }
 
 .location {
   flex-shrink: 0;
+  /* The name arrives with the response. The reserved slot keeps both the
+     width left for the date beside it and the height of the row, so neither
+     changes when the name lands. */
+  min-width: 12em;
+  min-height: var(--touch-target);
   padding: 10px 14px;
   border: 1px solid var(--border);
   border-radius: var(--pill-radius);

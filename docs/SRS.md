@@ -110,6 +110,7 @@ FR-34 follows from the codes arriving mixed in one list: `1, 14, 16, i, a1` is t
 | NFR-2 | `GET /api/menus/:date` must respond within 300 ms at the 95th percentile, measured server-side with the database warm. |
 | NFR-3 | Applying or clearing a dietary filter must update the list within 100 ms without a network request. |
 | NFR-4 | The initial JavaScript bundle must stay under 200 KB gzipped. |
+| NFR-30 | The menu screen must keep a cumulative layout shift under 0.1. Nothing above the dish list may appear or change size once the menu loads, and the font swap must not reflow text. |
 
 ### Availability
 

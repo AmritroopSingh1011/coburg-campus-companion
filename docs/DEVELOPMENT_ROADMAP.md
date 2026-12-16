@@ -183,14 +183,15 @@ Done when:
 9. A dish priced per 100 g shows the unit next to the price (FR-31). — **done**, on the card and the detail
 10. Allergen warnings carry text or a labelled icon, never colour alone (NFR-21). — **done**, the icon is `aria-hidden` and the text carries the meaning
 11. Every data fetch handles loading, error and empty states. — **done**, skeleton cards, a retry card, and a closed-day card with the next open day
-12. First contentful paint under 2 s on a simulated 3G profile (NFR-1); initial bundle under 200 KB gzipped (NFR-4). — **bundle done**, 74.3 KB gzipped, checked in CI by a script that gzips what the build produced. FCP needs Lighthouse
+12. First contentful paint under 2 s on a simulated 3G profile (NFR-1); initial bundle under 200 KB gzipped (NFR-4). — **bundle done**, 74.6 KB gzipped, checked in CI by a script that gzips what the build produced. FCP needs Lighthouse
 13. Keyboard-only operation works with a visible focus ring (NFR-19). — **written for, not yet proven**: a 3 px `:focus-visible` ring is global and every control is a real `button`, `a`, `select` or `input`. Needs a keyboard run
 14. Usable at 320 px and at 200% zoom with no horizontal scrolling (NFR-22). — **written for, not yet proven**: the content column is capped and the day strip is the only thing that scrolls sideways, deliberately. Needs a browser check
 15. An accessibility audit reports no WCAG 2.1 AA violations (NFR-18). — **not yet run**, needs the axe extension
 16. German and English both render; German is the default (NFR-24). — **done** in the catalogues and the switch, with a test that both files carry the same keys; the rendering itself is part of the browser check
 17. Prices read `3,50 €` and dates `07.12.2026` (NFR-25, NFR-26). Tier labels read `Student`, `Bedienstete`, `Gäste`, `Sondertarif`. — **done**, and the German formatting holds in English mode
+18. Cumulative layout shift under 0.1 on the menu screen (NFR-30). — **fixed, needs a re-run**: Lighthouse measured 0.822 on the production build because the screen above the list was drawn only once the response arrived. Everything above the list is now drawn at the first paint, the import time and the location name have reserved slots, the skeleton carries the category heading, and a metric-matched fallback face keeps the Nunito swap from reflowing text
 
-**Status: code complete 16.12.2026, four criteria pending evidence.** 34 web tests, no browser needed; lint, type check, build and the bundle budget pass. Items 13, 14 and 15, and the visual half of 12 and 16, need a browser and are gathered by hand into the pull request.
+**Status: code complete 17.12.2026, five criteria pending evidence.** 36 web tests, no browser needed; lint, type check, build and the bundle budget pass. Items 13, 14, 15 and 18, and the visual half of 12 and 16, need a browser and are gathered by hand into the pull request.
 
 Verified against real imported data rather than fixtures alone: of the fifteen dishes stored for 16.12.2026, seven carry gluten and every one of them carries `a1` with no bare `a`. Excluding `a` removes all seven. That is criterion 6 on production data.
 

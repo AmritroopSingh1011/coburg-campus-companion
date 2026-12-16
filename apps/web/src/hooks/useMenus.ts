@@ -12,6 +12,15 @@ export type MenuState =
   | { status: 'ready'; days: MenuDay[] };
 
 /**
+ * The dates the week request covers. The API answers with one entry per date
+ * in the range, closed days included, so the day strip can be drawn from this
+ * list at the first paint instead of waiting for the response (NFR-30).
+ */
+export function menuWindow(from: string): string[] {
+  return Array.from({ length: DAYS_AHEAD }, (_, offset) => addDays(from, offset));
+}
+
+/**
  * Loads the whole week in one request. Every later day change reads from this
  * list, so filtering and day switching never touch the network (NFR-3).
  */

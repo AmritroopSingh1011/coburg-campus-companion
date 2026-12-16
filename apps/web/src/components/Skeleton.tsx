@@ -6,10 +6,15 @@ export function Skeleton({ count = 4 }: { count?: number }) {
   const { t } = useTranslation();
 
   return (
-    <ul className={styles.list} aria-busy="true" aria-label={t('loading')}>
-      {Array.from({ length: count }, (_, index) => (
-        <li key={index} className={styles.card} />
-      ))}
-    </ul>
+    <>
+      {/* The real list opens with a category heading, so the placeholder has
+          one too and the first card starts where it will stay. */}
+      <div className={styles.heading} />
+      <ul className={styles.list} aria-busy="true" aria-label={t('loading')}>
+        {Array.from({ length: count }, (_, index) => (
+          <li key={index} className={styles.card} />
+        ))}
+      </ul>
+    </>
   );
 }

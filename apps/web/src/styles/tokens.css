@@ -27,7 +27,7 @@
   --touch-target: 44px;
   --content-width: 640px;
 
-  --font: 'Nunito Variable', system-ui, sans-serif;
+  --font: 'Nunito Variable', 'Nunito Fallback', system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {

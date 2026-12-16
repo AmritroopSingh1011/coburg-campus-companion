@@ -100,7 +100,7 @@ Opens as a full screen (own route or dialog with focus trap; back button returns
 
 | State | What the user sees | Action |
 | :- | :- | :- |
-| Loading | Skeleton cards in the card shape (no spinner-only screen) | – |
+| Loading | Date line, day strip, price selection and filter chips as usual; in place of the list a category heading and skeleton cards in the card shape (no spinner-only screen) | – |
 | Closed day (FR-5) | "Heute geschlossen" + "Für diesen Tag gibt es keinen Speiseplan." | Button "Montag, 21.12. ansehen" (next day with a menu) |
 | Filters hide everything (FR-14) | "Keine Gerichte passen" + "Deine Filter blenden alle Gerichte aus." | Button "Filter löschen" |
 | Old data (FR-9) | Info bar above the list: "Stand: gestern, 14:30. Neuere Daten konnten nicht geladen werden." The menu is still shown. | – |
@@ -108,6 +108,8 @@ Opens as a full screen (own route or dialog with focus trap; back button returns
 | Loading failed (NFR-5) | "Keine Verbindung" + "Der Speiseplan konnte nicht geladen werden." | Button "Erneut versuchen" |
 
 Never show an empty screen.
+
+Every state keeps the same screen above the list: the date line, the day strip, the price selection and the filter chips are drawn from the date and the stored settings, so they are there from the first paint and only the area below them changes. The import time and the location name arrive with the response and get a reserved slot in the date line. Nothing there may appear or change size afterwards (NFR-30).
 
 ## 5. Language (NFR-24)
 
