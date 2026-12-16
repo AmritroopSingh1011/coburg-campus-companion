@@ -100,3 +100,8 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Check the bundle budget
+        # NFR-4. Reads what the build just produced and gzips it with node:zlib,
+        # so the number is the one a browser would download, not an estimate.
+        run: npm run size --workspace @coburg/web
