@@ -11,7 +11,7 @@ import { freshnessOf } from '../lib/freshness.ts';
 import { groupByCategory } from '../lib/dish-groups.ts';
 import { applyFilters, isFiltering, type Filters } from '../lib/filters.ts';
 import type { MenuState } from '../hooks/useMenus.ts';
-import type { Tier } from '../types/menu.ts';
+import type { Allergen, Tier } from '../types/menu.ts';
 import styles from './TodayPage.module.css';
 
 type TodayPageProps = {
@@ -20,6 +20,7 @@ type TodayPageProps = {
   selectedDate: string;
   tier: Tier;
   filters: Filters;
+  allergens: Allergen[];
   onSelectDate: (date: string) => void;
   onSelectTier: (tier: Tier) => void;
   onChangeFilters: (filters: Filters) => void;
@@ -33,6 +34,7 @@ export function TodayPage({
   selectedDate,
   tier,
   filters,
+  allergens,
   onSelectDate,
   onSelectTier,
   onChangeFilters,
@@ -59,7 +61,7 @@ export function TodayPage({
   }
 
   const freshness = day.importedAt ? freshnessOf(day.importedAt, today) : null;
-  const visible = applyFilters(day.items, filters);
+  const visible = applyFilters(day.items, filters, allergens);
   // When the data is stale the notice below states the age, so the date line
   // does not repeat it.
   const stale = day.isStale === true && freshness !== null;

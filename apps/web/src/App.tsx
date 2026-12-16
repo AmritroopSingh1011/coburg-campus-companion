@@ -36,7 +36,7 @@ function Shell() {
     menus.status === 'ready'
       ? menus.days.find((entry) => entry.date === selectedDate)
       : undefined;
-  const matchCount = day ? applyFilters(day.items, filters).length : 0;
+  const matchCount = day ? applyFilters(day.items, filters, allergens).length : 0;
   const openDish =
     route.dish === null ? null : (day?.items.find((item) => item.id === route.dish) ?? null);
 
@@ -79,6 +79,7 @@ function Shell() {
             selectedDate={selectedDate}
             tier={tier}
             filters={filters}
+            allergens={allergens}
             onSelectDate={(date) => {
               navigate({ date });
             }}

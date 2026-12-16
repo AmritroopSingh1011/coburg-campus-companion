@@ -200,8 +200,10 @@ Four decisions and two gaps worth recording:
 - **One request for the week.** `GET /api/menus` is called once with a seven-day range. Changing day, changing tier and filtering are all local, which is what makes NFR-3 structurally true rather than a thing to optimise later.
 - **Short allergen labels live in the message files, not the database.** The database keeps the legal wording, which the dish detail shows; a card and a checkbox get "Gluten" and "Sellerie". Keeping the short labels beside the other strings puts them under the same-keys test.
 - **Responses are parsed, not cast.** An `allergenInfo` value the client does not recognise becomes `missing`, never `complete`. Guessing the safe label on unreadable data is the exact failure FR-15 exists to prevent.
-- **Gap: a sub-code cannot be ticked on its own.** `UI_DESIGN.md` 4.2 says a sub-code may be checked while its parent is unchecked, but it also says sub-codes appear when the parent is checked, which is what the mockup shows. The filtering logic supports a lone sub-code and is tested for it; the screen offers no way to set one. Either the screen needs a disclosure control on `a` and `h`, or the sentence should go.
-- **Gap: the Impressum and Datenschutz links are not in the footer.** `UI_DESIGN.md` 4.1 lists them and NFR-16 requires them, but decision 11 (Impressum content and data controller) is open, so there is nothing to link to. Adding dead links would be worse than leaving them out. This blocks M5b, not M5.
+- **v1 excludes by top-level allergen only** (settled 16.12.2026). `UI_DESIGN.md` 4.2 contradicted itself: a sub-code could supposedly be ticked alone, yet sub-codes only appear once the parent is ticked. The sentence is gone and the screen is the specification.
+
+  The logic still accepts a lone sub-code, because stored data can hold one, and it treats it as the safer case: excluding `h4` also hides a dish tagged bare `h`, since an unspecified nut may be the cashew. Widening runs up to the parent and never sideways, so `h1` is untouched. Both directions are tested, and the upward rule fails two tests when removed.
+- **The Impressum and Datenschutz links land in M5b** (settled 16.12.2026). `UI_DESIGN.md` 4.1 lists them and NFR-16 requires them, but decision 11 (Impressum content and data controller) is open, so there is nothing to link to and dead links would be worse. M5b needs them before the site is public.
 
 At this point v1 is feature-complete, but it only runs on a developer machine. M5b puts it in front of students.
 

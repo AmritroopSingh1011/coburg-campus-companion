@@ -81,7 +81,9 @@ Top to bottom:
 Opens as a full screen (own route or dialog with focus trap; back button returns to the list with focus on the button that opened it).
 
 - **Ernährung** (radio group): "Alles anzeigen" (default), "Vegetarisch (inkl. vegan)", "Vegan". This is the same state as the chips on the start screen.
-- **Allergene ausschließen**: the 14 top-level allergens as checkboxes, each with name and code. Checking a parent with sub-codes (`a` Gluten, `h` Schalenfrüchte) expands it and shows its sub-codes as checked and disabled, so the user sees that they are covered (FR-32). A sub-code can also be checked on its own while the parent is unchecked.
+- **Allergene ausschließen**: the 14 top-level allergens as checkboxes, each with name and code. Checking a parent with sub-codes (`a` Gluten, `h` Schalenfrüchte) expands it and shows its sub-codes as checked and disabled, so the user sees that they are covered (FR-32). v1 excludes by top-level allergen only; there is no way to tick a sub-code on its own.
+
+  The filtering logic still accepts a lone sub-code, because one can reach it from stored data. It is treated as the safer case: excluding `h4` also hides a dish tagged bare `h`, since an unspecified nut may be the cashew. It does not hide `h1` — widening runs up to the parent, never sideways to a sibling.
 - A short note that additives are not filter options because they are not allergens (FR-34).
 - **Sticky bar at the bottom**: "Alle löschen" and the primary button "N Gerichte anzeigen" with the live count. The count updates immediately (NFR-3).
 
