@@ -1,0 +1,116 @@
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.back {
+  min-height: var(--touch-target);
+  padding: 0 8px;
+  border: none;
+  background: none;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.title {
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.group {
+  border: none;
+  margin: 0 0 24px;
+  padding: 0;
+}
+
+.legend {
+  font-size: 18px;
+  font-weight: 800;
+  padding: 0;
+  margin-bottom: 8px;
+}
+
+.intro {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0 0 12px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--touch-target);
+  padding: 4px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+
+.allergen {
+  margin-bottom: 8px;
+}
+
+.name {
+  flex: 1;
+}
+
+.code {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.children {
+  padding: 4px 0 8px 28px;
+}
+
+.childNote {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 0 0 6px;
+}
+
+.childOption {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  color: var(--muted);
+}
+
+/* Sticky so the count and the way out stay reachable while scrolling a long
+   list, including at 200% zoom. */
+.bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+
+.clearAll {
+  min-height: var(--touch-target);
+  padding: 0 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--pill-radius);
+  background: var(--surface);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.apply {
+  flex: 1;
+  min-height: var(--touch-target);
+  border: none;
+  border-radius: var(--pill-radius);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font-weight: 800;
+  cursor: pointer;
+}

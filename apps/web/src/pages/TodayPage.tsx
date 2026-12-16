@@ -1,5 +1,6 @@
 import { useTranslation } from '../i18n/LanguageContext.tsx';
 import { DayStrip } from '../components/DayStrip.tsx';
+import { FilterChips } from '../components/FilterChips.tsx';
 import { DishCard } from '../components/DishCard.tsx';
 import { Skeleton } from '../components/Skeleton.tsx';
 import { StateCard } from '../components/StateCard.tsx';
@@ -7,6 +8,7 @@ import { TierSelect } from '../components/TierSelect.tsx';
 import { formatFullDate, formatWeekdayAndDate } from '../lib/format.ts';
 import { freshnessOf } from '../lib/freshness.ts';
 import { groupByCategory } from '../lib/dish-groups.ts';
+import { applyFilters, isFiltering, type Filters } from '../lib/filters.ts';
 import type { MenuState } from '../hooks/useMenus.ts';
 import type { Tier } from '../types/menu.ts';
 import styles from './TodayPage.module.css';
@@ -16,8 +18,11 @@ type TodayPageProps = {
   today: string;
   selectedDate: string;
   tier: Tier;
+  filters: Filters;
   onSelectDate: (date: string) => void;
   onSelectTier: (tier: Tier) => void;
+  onChangeFilters: (filters: Filters) => void;
+  onOpenFilters: () => void;
   onOpenDish: (id: number) => void;
 };
 
@@ -26,8 +31,11 @@ export function TodayPage({
   today,
   selectedDate,
   tier,
+  filters,
   onSelectDate,
   onSelectTier,
+  onChangeFilters,
+  onOpenFilters,
   onOpenDish,
 }: TodayPageProps) {
   const { t, language, category } = useTranslation();
@@ -50,6 +58,7 @@ export function TodayPage({
   }
 
   const freshness = day.importedAt ? freshnessOf(day.importedAt, today) : null;
+  const visible = applyFilters(day.items, filters);
 
   return (
     <>
@@ -74,6 +83,15 @@ export function TodayPage({
 
       <TierSelect tier={tier} onChange={onSelectTier} />
 
+      <FilterChips filters={filters} onChange={onChangeFilters} onOpenFilters={onOpenFilters} />
+
+      {/* The design shows no count on this screen, so the announcement is for
+          screen readers only: filtering otherwise changes the list silently. */}
+      <p className={styles.announcement} aria-live="polite">
+        {isFiltering(filters) &&
+          (visible.length === 1 ? t('showDish') : t('showDishes', { count: visible.length }))}
+      </p>
+
       {day.status === 'closed' || day.items.length === 0 ? (
         <StateCard
           title={t('closedTitle')}
@@ -91,8 +109,19 @@ export function TodayPage({
               }
             : {})}
         />
+      ) : visible.length === 0 ? (
+        <StateCard
+          title={t('noMatchTitle')}
+          text={t('noMatchText')}
+          action={{
+            label: t('clearFilters'),
+            onClick: () => {
+              onChangeFilters({ diet: 'all', excluded: [] });
+            },
+          }}
+        />
       ) : (
-        groupByCategory(day.items).map((group) => (
+        groupByCategory(visible).map((group) => (
           <section key={group.category}>
             <h2 className={styles.groupHeading}>{category(group.category)}</h2>
             <ul className={styles.dishes}>
