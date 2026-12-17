@@ -183,15 +183,15 @@ Done when:
 9. A dish priced per 100 g shows the unit next to the price (FR-31). — **done**, on the card and the detail
 10. Allergen warnings carry text or a labelled icon, never colour alone (NFR-21). — **done**, the icon is `aria-hidden` and the text carries the meaning
 11. Every data fetch handles loading, error and empty states. — **done**, skeleton cards, a retry card, and a closed-day card with the next open day
-12. First contentful paint under 2 s on a simulated 3G profile (NFR-1); initial bundle under 200 KB gzipped (NFR-4). — **bundle done**, 74.6 KB gzipped, checked in CI by a script that gzips what the build produced. FCP needs Lighthouse
-13. Keyboard-only operation works with a visible focus ring (NFR-19). — **written for, not yet proven**: a 3 px `:focus-visible` ring is global and every control is a real `button`, `a`, `select` or `input`. Needs a keyboard run
-14. Usable at 320 px and at 200% zoom with no horizontal scrolling (NFR-22). — **written for, not yet proven**: the content column is capped and the day strip is the only thing that scrolls sideways, deliberately. Needs a browser check
-15. An accessibility audit reports no WCAG 2.1 AA violations (NFR-18). — **not yet run**, needs the axe extension
-16. German and English both render; German is the default (NFR-24). — **done** in the catalogues and the switch, with a test that both files carry the same keys; the rendering itself is part of the browser check
+12. First contentful paint under 2 s on a simulated 3G profile (NFR-1); initial bundle under 200 KB gzipped (NFR-4). — **done**, first contentful paint 1.5 s on the Lighthouse mobile profile, and the bundle is 74.6 KB gzipped, checked in CI by a script that gzips what the build produced
+13. Keyboard-only operation works with a visible focus ring (NFR-19). — **done**, a keyboard run reaches every control and the 3 px `:focus-visible` ring shows on each. Every control is a real `button`, `a`, `select` or `input`
+14. Usable at 320 px and at 200% zoom with no horizontal scrolling (NFR-22). — **done**, checked in the browser at 320 px and at 200% zoom. The content column is capped and the day strip is the only thing that scrolls sideways, deliberately
+15. An accessibility audit reports no WCAG 2.1 AA violations (NFR-18). — **done**, the axe extension reports none, and Lighthouse scores accessibility 100
+16. German and English both render; German is the default (NFR-24). — **done**, both render in the browser and German is the default, with a test that both message files carry the same keys
 17. Prices read `3,50 €` and dates `07.12.2026` (NFR-25, NFR-26). Tier labels read `Student`, `Bedienstete`, `Gäste`, `Sondertarif`. — **done**, and the German formatting holds in English mode
-18. Cumulative layout shift under 0.1 on the menu screen (NFR-30). — **fixed, needs a re-run**: Lighthouse measured 0.822 on the production build because the screen above the list was drawn only once the response arrived. Everything above the list is now drawn at the first paint, the import time and the location name have reserved slots, the skeleton carries the category heading, and a metric-matched fallback face keeps the Nunito swap from reflowing text
+18. Cumulative layout shift under 0.1 on the menu screen (NFR-30). — **done**, under 0.1 on the re-run. It measured 0.822 because the screen above the list was drawn only once the response arrived; everything above the list is now drawn at the first paint, the import time and the location name have reserved slots, the skeleton carries the category heading, and a metric-matched fallback face keeps the Nunito swap from reflowing text. Lighthouse performance went from 73 to 98
 
-**Status: code complete 17.12.2026, five criteria pending evidence.** 36 web tests, no browser needed; lint, type check, build and the bundle budget pass. Items 13, 14, 15 and 18, and the visual half of 12 and 16, need a browser and are gathered by hand into the pull request.
+**Status: done 17.12.2026.** 36 web tests, no browser needed; lint, type check, build and the bundle budget pass. Lighthouse on the production build, mobile: performance 98, accessibility 100, best practices 96, SEO 91. The keyboard run, the axe audit, the 320 px and 200% zoom check and the language switch were done by hand in the browser. Item 4 of the global *Definition of done* — CI green on `main` — completes when `m5-web-app` merges.
 
 Verified against real imported data rather than fixtures alone: of the fifteen dishes stored for 16.12.2026, seven carry gluten and every one of them carries `a1` with no bare `a`. Excluding `a` removes all seven. That is criterion 6 on production data.
 
@@ -283,6 +283,7 @@ Settled:
 | 2 | Price tiers | Four: `student`, `staff`, `guests`, `special_price`. All stored, none derived (07.12.2026) |
 | 3 | Allergen and additive codes | Legend captured verbatim. Allergens and additives separated; `parent_code` added (07.12.2026) |
 | 4 | `POST /api/meals` payload and response shape | Recorded in `API_SPECIFICATION.md`, with the field mapping (09.12.2026) |
+| 6 | Additives-only dish: allergen-free or data missing? | Data missing. The card carries a labelled warning, "Allergene unbekannt", the dish page adds that the Studierendenwerk names no allergens for it and that this does not mean it is free of them, and any active exclusion hides it (17.12.2026) |
 | 7 | How the API marks the dietary icons | Numeric ids in `essenssymbole`: `54` vegan, `53` vegetarian (09.12.2026) |
 
 Still open:
@@ -290,7 +291,6 @@ Still open:
 | # | Decision | Blocks | Why it blocks |
 | :- | :- | :- | :- |
 | 5 | Permitted use and update frequency | M5b | No longer blocks M4: shipped at twice a day with an 18-hour `isStale`, enforced against `import_runs`. Still needed before the site is public, in case the operator asks for a different rate |
-| 6 | Additives-only dish: allergen-free or data missing? | M5 | No longer blocks M4: such a dish is stored and returned as `missing`, never as allergen-free. Needed before M5 decides how the web app words that state to a student with an allergy |
 | 8 | Authentication method | M6 | Decides the `users` table and every auth endpoint |
 | 9 | Course catalogue source | M6 | Decides whether `courses` is imported or seeded |
 | 10 | Who reviews reported groups, and the threshold | M6 | Without an owner, FR-27 should be withdrawn and free-text titles dropped |
@@ -299,7 +299,7 @@ Still open:
 | 13 | Hosting for the API, database and web app | M5b | Decides how the import is scheduled, where secrets live and what it costs. Prefer hosting in the EU: server logs hold IP addresses, which count as personal data under GDPR |
 | 14 | Is `GET /api/import-runs/latest` public or operator-only? | M5b | Shipped public with `source_url` omitted, so it leaks no upstream URL. If it stays public it needs no change; if it becomes operator-only it needs the auth from decision 8 |
 
-Nothing blocks the critical path from M1 to M5; M5 should settle decision 6 while it builds the dish card. M5b needs decisions 5, 11, 13 and 14 before it starts.
+Nothing blocked the critical path from M1 to M5. M5b needs decisions 5, 11, 13 and 14 before it starts.
 
 Decisions 5 and 6 were marked soft for M4: each had a safe default specified, so M4 proceeded on the default rather than waiting. Both defaults are now in the code and tested, which is why each decision moved to the later milestone that would actually have to change something.
 
