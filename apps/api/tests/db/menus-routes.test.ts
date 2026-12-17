@@ -27,6 +27,7 @@ type MenuDayBody = {
   items: {
     id: number;
     name: string;
+    nameEn: string | null;
     category: string;
     priceUnit: string;
     allergenInfo: string;
@@ -98,6 +99,18 @@ test('FR-1: the day reads back with its dishes, prices and codes', async (t) => 
     { tier: 'staff', amountCents: 305 },
     { tier: 'student', amountCents: 235 },
   ]);
+});
+
+test('FR-2: a dish carries its English name, or null when the source sent none', async (t) => {
+  const app = await appWith(t, 'englishname');
+
+  const body = (await app.inject({ method: 'GET', url: `/api/menus/${DATE}` })).json<MenuDayBody>();
+  const names = new Map(body.items.map((item) => [item.name, item.nameEn]));
+
+  assert.equal(names.get('Sale: Mac and cheese'), 'Mac and cheese');
+  // The English title is the source's own; a dish without one falls back in the
+  // client, so the API must not invent a translation (UI_DESIGN section 5).
+  assert.equal(names.get('Tagesgericht ohne Angaben'), null);
 });
 
 test('FR-34: allergens and additives come back as separate arrays', async (t) => {

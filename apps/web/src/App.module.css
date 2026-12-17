@@ -1,0 +1,35 @@
+.header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.place {
+  margin: 0;
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.footer {
+  margin-top: 32px;
+}
+
+.note {
+  background: var(--surface-alt);
+  border-radius: var(--card-radius);
+  padding: var(--card-padding);
+  margin: 0;
+  font-size: 14px;
+}
+
+.small {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}

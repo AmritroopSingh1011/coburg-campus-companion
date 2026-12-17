@@ -13,7 +13,7 @@ export default tseslint.config(
   // untyped libraries, both of which plain ESLint cannot see.
   tseslint.configs.recommendedTypeChecked,
   {
-    files: ['apps/*/src/**/*.ts', 'apps/*/tests/**/*.ts'],
+    files: ['apps/*/src/**/*.{ts,tsx}', 'apps/*/tests/**/*.ts', 'apps/web/vite.config.ts'],
     languageOptions: {
       parserOptions: {
         projectService: true,
@@ -23,7 +23,7 @@ export default tseslint.config(
   },
 
   {
-    files: ['apps/*/src/**/*.ts', 'apps/*/tests/**/*.ts'],
+    files: ['apps/*/src/**/*.{ts,tsx}', 'apps/*/tests/**/*.ts'],
     rules: {
       // SEC-8: values belong in query parameters, never in the SQL string. The
       // selector catches any template literal with a ${...} in it passed to a
@@ -52,9 +52,11 @@ export default tseslint.config(
     },
   },
 
-  // This config file itself is plain JavaScript and belongs to no tsconfig.
+  // Build scripts and this config are plain JavaScript and belong to no
+  // tsconfig. They run in Node, so console is defined.
   {
     files: ['**/*.mjs'],
     extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: { globals: { console: 'readonly' } },
   },
 );

@@ -1,0 +1,62 @@
+.dateLine {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.date {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.updated {
+  margin: 2px 0 0;
+  /* Holds one line even while empty, so the import time can appear without
+     moving the list. */
+  min-height: 1lh;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.location {
+  flex-shrink: 0;
+  /* The name arrives with the response. The reserved slot keeps both the
+     width left for the date beside it and the height of the row, so neither
+     changes when the name lands. */
+  min-width: 12em;
+  min-height: var(--touch-target);
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--pill-radius);
+  background: var(--surface);
+  font-weight: 700;
+}
+
+.groupHeading {
+  font-size: 18px;
+  font-weight: 800;
+  margin: 24px 0 12px;
+}
+
+.dishes {
+  display: grid;
+  gap: var(--card-gap);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Available to assistive technology, invisible on screen. */
+.announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

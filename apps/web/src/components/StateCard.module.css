@@ -1,0 +1,28 @@
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: var(--card-padding);
+}
+
+.title {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.text {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+.action {
+  margin-top: 12px;
+  min-height: var(--touch-target);
+  padding: 0 18px;
+  border: none;
+  border-radius: var(--pill-radius);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font-weight: 800;
+  cursor: pointer;
+}

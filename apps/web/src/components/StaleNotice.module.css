@@ -1,0 +1,20 @@
+.bar {
+  display: flex;
+  gap: 10px;
+  align-items: start;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: 12px var(--card-padding);
+  margin: 16px 0;
+  font-size: 14px;
+}
+
+.icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.when {
+  font-weight: 800;
+}
